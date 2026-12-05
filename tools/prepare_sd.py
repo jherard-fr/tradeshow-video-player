@@ -1,6 +1,6 @@
 """Prépare les fichiers d'une carte SD qui installe le lecteur toute seule.
 
-    python tools/prepare_sd.py files DOSSIER --pubkey CLE.pub [--ref v0.1.1]
+    python tools/prepare_sd.py files DOSSIER --pubkey CLE.pub [--ref vX.Y.Z]
         génère user-data et network-config (à passer à Raspberry Pi Imager)
         et le dossier c3vp/ (à copier sur la partition « bootfs » après écriture)
 
