@@ -22,7 +22,11 @@ class WifiCardTest(unittest.IsolatedAsyncioTestCase):
         async def no_address():
             return None
 
+        async def no_phone():
+            return False
+
         for p in (mock.patch.object(engine_module.system, "lan_address", no_address),
+                  mock.patch.object(engine_module.system, "wifi_client", no_phone),
                   mock.patch.object(engine_module, "STAMP_DIR", base / "stamped")):
             p.start()
             self.addCleanup(p.stop)
