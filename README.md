@@ -121,7 +121,7 @@ Prepared from a computer with Python 3 and Git (the commands below were used on 
    `git clone https://github.com/jherard-fr/tradeshow-video-player.git`
    then `cd tradeshow-video-player`.
 2. Create an SSH key for maintenance if you do not have one: `ssh-keygen -t ed25519 -f $HOME/.ssh/c3vp_pi`
-3. Generate the files: `python tools/prepare_sd.py files card --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.4.0`
+3. Generate the files: `python tools/prepare_sd.py files card --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.3.0`
 4. Write **Raspberry Pi OS Lite (64-bit)** with the Raspberry Pi Imager command line (as administrator on Windows):
    `rpi-imager-cli.cmd --cloudinit-userdata card\user-data --cloudinit-networkconfig card\network-config image.img.xz \\.\PhysicalDriveN`
    Check the drive number carefully: the whole drive is erased.
