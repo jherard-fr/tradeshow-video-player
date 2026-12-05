@@ -9,6 +9,7 @@ Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player
 ## Features
 
 - **[Portrait screens](#portrait-screens)**: copy videos and pictures as they are, the player rotates them itself.
+- **[Printable button sheet](#printable-button-sheet)**: one A4 page with thumbnails, titles and a drawing of the remote, savable as PDF from a phone.
 - **[Automatic connection detection](#automatic-connection-detection)**: the TV tells you what to do depending on whether a phone or a network cable is connected.
 - **[Simplified installation](#simplified-installation)**: a ready-to-use SD card image, no command line.
 - A **stand-alone video** starts at power-up and loops forever, with a fade to black between repeats.
@@ -26,18 +27,19 @@ Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player
 1. [Simplified installation](#simplified-installation)
 2. [Automatic connection detection](#automatic-connection-detection)
 3. [Portrait screens](#portrait-screens)
-4. [Hardware](#hardware)
-5. [Compatible Raspberry Pi models](#compatible-raspberry-pi-models)
-6. [Remote control](#remote-control)
-7. [Installation](#installation)
-8. [User guide](#user-guide)
-9. [Video and picture formats](#video-and-picture-formats)
-10. [Updates](#updates)
-11. [Security](#security)
-12. [Troubleshooting](#troubleshooting)
-13. [How it works](#how-it-works)
-14. [Development](#development)
-15. [Licence](#licence)
+4. [Printable button sheet](#printable-button-sheet)
+5. [Hardware](#hardware)
+6. [Compatible Raspberry Pi models](#compatible-raspberry-pi-models)
+7. [Remote control](#remote-control)
+8. [Installation](#installation)
+9. [User guide](#user-guide)
+10. [Video and picture formats](#video-and-picture-formats)
+11. [Updates](#updates)
+12. [Security](#security)
+13. [Troubleshooting](#troubleshooting)
+14. [How it works](#how-it-works)
+15. [Development](#development)
+16. [Licence](#licence)
 
 ## Simplified installation
 
@@ -103,6 +105,29 @@ Copies are stored on the key, in the hidden `.c3vp-portrait` folder, and travel 
 Some displays, often professional ones, have a built-in rotation. It is the way **with no waiting at all**, on one condition: leave the player in *Landscape* and use a screen rotation **that also enlarges** (zoom or fill). The Pi sends a 16:9 picture in which a portrait video only fills the central band: without enlarging, it looks tiny.
 
 The trade-off: the useful resolution drops to about 608 x 1080, and anything using the full width (logo screens and their QR codes, landscape videos and pictures) gets cropped, so set the player up before turning the zoom on. This has not been tried on hardware; the player's own portrait mode is the one that keeps full resolution.
+
+## Printable button sheet
+
+So that a booth team knows which button plays what, the player builds **an A4 sheet** from the current assignments: **Buttons tab > Printable A4 sheet**.
+
+It shows:
+
+- the looping video;
+- for each assigned button: a number, the **thumbnail** of the video or picture, its **title** (the name typed when assigning it, otherwise the file name) and the **button** to press;
+- with the **Boxput BPR1S Plus** remote, a **drawing of the remote** with the same numbers on the keys, since some symbols (square, triangle) do not speak for themselves;
+- the built-in functions still available (pause, back to loop, volume, mute), dashed on the drawing.
+
+The drawing appears automatically with a Boxput and can be hidden with a checkbox. With another remote, the sheet gives each key name as the player receives it.
+
+### Printing or saving as PDF
+
+No computer or Internet access is needed: the Pi serves the page, and the phone, tablet or computer viewing it makes the PDF.
+
+1. Open the sheet from the setup page.
+2. Tap **Print or save as PDF**.
+3. Pick a printer, or *Save as PDF* (on iPhone, share from the print preview).
+
+If the button does nothing in the small window that opens when joining the player Wi-Fi, open **http://10.42.0.1** in your usual browser. The single A4 page layout was checked with eight buttons in desktop Chrome; printing from a phone still needs confirming. Print the sheet again after changing assignments.
 
 ## Hardware
 

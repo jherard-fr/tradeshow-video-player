@@ -14,6 +14,7 @@ Une réalisation de [Crystal Trois](https://crystal-trois.com) - [video-player.c
 - Pause, retour à la boucle, volume et son coupé depuis la télécommande.
 - Durée du fondu et pause de fin réglables ; son coupé global ou par vidéo.
 - **[Écran en portrait](#écran-en-portrait)** : les vidéos et les images se copient telles quelles, le lecteur les pivote lui-même.
+- **[Fiche des boutons à imprimer](#fiche-des-boutons-à-imprimer)** : une page A4 avec les miniatures, les titres et le dessin de la télécommande, enregistrable en PDF depuis un téléphone.
 - **[Détection automatique de la connexion](#détection-automatique-de-la-connexion)** : la TV indique seule quoi faire selon qu'un téléphone ou un câble réseau est branché.
 - **[Installation simplifiée](#installation-simplifiée)** : une image de carte SD prête à l'emploi, sans ligne de commande.
 - Administration web (français et anglais) depuis un téléphone par le **Wi-Fi du lecteur** (en scannant les deux QR codes, ou à l'adresse http://10.42.0.1), ou depuis **tout appareil du réseau local** quand le lecteur est relié par un **câble Ethernet**.
@@ -26,16 +27,17 @@ Une réalisation de [Crystal Trois](https://crystal-trois.com) - [video-player.c
 1. [Installation simplifiée](#installation-simplifiée)
 2. [Détection automatique de la connexion](#détection-automatique-de-la-connexion)
 3. [Écran en portrait](#écran-en-portrait)
-4. [Matériel](#matériel)
-5. [Modèles de Raspberry Pi compatibles](#modèles-de-raspberry-pi-compatibles)
-6. [Télécommande](#télécommande)
-7. [Installation](#installation)
-8. [Notice d'utilisation](#notice-dutilisation)
-9. [Formats de vidéos et d'images](#formats-de-vidéos-et-dimages)
-10. [Mises à jour](#mises-à-jour)
-11. [Sécurité](#sécurité)
-12. [Dépannage](#dépannage)
-13. [Développement et licence](#développement-et-licence)
+4. [Fiche des boutons à imprimer](#fiche-des-boutons-à-imprimer)
+5. [Matériel](#matériel)
+6. [Modèles de Raspberry Pi compatibles](#modèles-de-raspberry-pi-compatibles)
+7. [Télécommande](#télécommande)
+8. [Installation](#installation)
+9. [Notice d'utilisation](#notice-dutilisation)
+10. [Formats de vidéos et d'images](#formats-de-vidéos-et-dimages)
+11. [Mises à jour](#mises-à-jour)
+12. [Sécurité](#sécurité)
+13. [Dépannage](#dépannage)
+14. [Développement et licence](#développement-et-licence)
 
 ## Installation simplifiée
 
@@ -101,6 +103,29 @@ Les copies sont rangées sur la clé, dans le dossier caché `.c3vp-portrait`, e
 Certains écrans, souvent professionnels, offrent une rotation intégrée. C'est la voie **sans aucune attente**, à une condition : laisser le lecteur en *Paysage* et disposer sur l'écran d'une rotation **avec agrandissement** (zoom ou remplissage). Le Pi envoie en effet une image 16:9 dans laquelle une vidéo portrait n'occupe que la bande centrale : sans agrandissement, elle apparaît toute petite.
 
 En contrepartie, la définition utile tombe à environ 608 x 1080, et tout ce qui occupe la largeur (écrans au logo et leurs QR codes, vidéos et images paysage) est rogné : faire les réglages du lecteur avant d'activer le zoom. Cette voie n'a pas été essayée sur le matériel ; le mode portrait du lecteur reste celui qui garde la pleine définition.
+
+## Fiche des boutons à imprimer
+
+Pour que l'équipe d'un stand sache quel bouton lance quoi, le lecteur compose **une fiche A4** à partir des affectations du moment : onglet **Boutons > Fiche A4 à imprimer**.
+
+On y trouve :
+
+- la vidéo qui tourne en boucle ;
+- pour chaque bouton affecté : un numéro, la **miniature** de la vidéo ou de l'image, son **titre** (le nom saisi à l'affectation, sinon celui du fichier) et le **bouton** à utiliser ;
+- avec la télécommande **Boxput BPR1S Plus**, le **dessin de la télécommande**, les mêmes numéros posés sur les touches, car certains symboles (carré, triangle) ne parlent pas d'eux-mêmes ;
+- les fonctions d'origine encore disponibles (pause, retour à la boucle, volume, muet), entourées en pointillés sur le dessin.
+
+Le dessin s'affiche automatiquement avec une Boxput et peut être masqué par une case à cocher. Avec une autre télécommande, la fiche donne le nom de chaque touche tel que le lecteur le reçoit.
+
+### Imprimer ou enregistrer en PDF
+
+Aucun PC ni accès à Internet n'est nécessaire : le Pi sert la page, et le téléphone, la tablette ou l'ordinateur qui la consulte fabrique le PDF.
+
+1. Ouvrir la fiche depuis l'administration.
+2. Toucher **Imprimer ou enregistrer en PDF**.
+3. Choisir une imprimante, ou *Enregistrer au format PDF* (sur iPhone, partager depuis l'aperçu d'impression).
+
+Si le bouton reste sans effet dans la petite fenêtre qui s'ouvre à la connexion au Wi-Fi du lecteur, ouvrir **http://10.42.0.1** dans le navigateur habituel. La mise en page sur une feuille A4 a été vérifiée avec huit boutons sous Chrome sur ordinateur ; l'impression depuis un téléphone reste à confirmer. Penser à réimprimer la fiche après un changement d'affectation.
 
 ## Matériel
 
