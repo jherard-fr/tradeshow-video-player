@@ -1,0 +1,31 @@
+[Unit]
+Description=Tradeshow Video Player
+After=network.target bluetooth.target systemd-udevd.service
+Wants=bluetooth.target
+
+[Service]
+Type=simple
+User=c3vp
+Group=c3vp
+SupplementaryGroups=video render input audio bluetooth netdev
+WorkingDirectory=/opt/c3vp/current
+ExecStart=/usr/bin/python3 -m c3vp
+Environment=PYTHONUNBUFFERED=1
+Environment=C3VP_DATA=/var/lib/c3vp
+Environment=C3VP_MEDIA=/media/c3vp-usb
+Environment=C3VP_RUN=/run/c3vp
+RuntimeDirectory=c3vp
+# Port 80 sans être root
+AmbientCapabilities=CAP_NET_BIND_SERVICE
+CapabilityBoundingSet=CAP_NET_BIND_SERVICE
+NoNewPrivileges=yes
+ProtectSystem=full
+ProtectHome=yes
+PrivateTmp=yes
+Restart=always
+# Filet de sécurité : un arrêt qui traîne ne doit pas faire échouer une mise à jour
+TimeoutStopSec=15
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

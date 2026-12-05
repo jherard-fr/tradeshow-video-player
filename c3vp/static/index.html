@@ -1,0 +1,285 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0B100E">
+<title>Tradeshow Video Player</title>
+<link rel="icon" href="/img/favicon.png">
+<link rel="preload" href="/fonts/instrument-sans-latin-wght-normal.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
+<header class="top">
+  <div class="brand">
+    <img src="/img/logo-on-dark.png" alt="" width="40" height="40">
+    <div>
+      <div class="brand__name">Crystal Trois</div>
+      <div class="brand__sub mono">Tradeshow Video Player</div>
+    </div>
+  </div>
+  <div class="top__right">
+    <div class="lang" role="group" aria-label="Langue de l'interface"><button type="button" data-lang="fr" lang="fr">FR</button><button type="button" data-lang="en" lang="en">EN</button></div>
+    <div class="conn" id="conn" title="Connexion au lecteur"><span class="dot"></span><span class="conn__txt">Connexion</span></div>
+  </div>
+</header>
+
+<main id="app">
+  <button type="button" class="upd-banner" id="updBanner" hidden><span class="upd-banner__t" id="updBannerText"></span><span class="upd-banner__go">Voir le détail</span></button>
+  <!-- ===================== EN DIRECT ===================== -->
+  <section class="view is-active" data-view="live">
+    <article class="card now" id="now">
+      <div class="now__media"><img id="nowThumb" alt=""><div class="now__eq" aria-hidden="true"><i></i><i></i><i></i><i></i></div></div>
+      <div class="now__body">
+        <div class="eyebrow" id="nowMode">Démarrage</div>
+        <h1 class="now__title" id="nowTitle">-</h1>
+        <div class="now__meta" id="nowMeta"></div>
+      </div>
+    </article>
+
+    <div class="transport">
+      <button class="btn-round" id="btnHome" title="Retour à la vidéo stand alone"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>Stand alone</span></button>
+      <button class="btn-round btn-round--main" id="btnPause" title="Pause / lecture"><svg viewBox="0 0 24 24" id="icoPause"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><span id="lblPause">Pause</span></button>
+    </div>
+
+    <div class="section-head">
+      <h2>Télécommande virtuelle</h2>
+      <p class="muted">Les boutons affectés, utilisables depuis ce téléphone. Les images restent affichées tant que vous appuyez.</p>
+    </div>
+    <div class="pads" id="pads"></div>
+
+    <div class="section-head">
+      <h2>Vidéo stand alone</h2>
+      <p class="muted">Lue au démarrage en boucle à l'infini, avec un fondu au noir entre deux répétitions, et reprise à la fin de chaque vidéo lancée à la télécommande.</p>
+    </div>
+    <article class="card standalone" id="standaloneCard"></article>
+  </section>
+
+  <!-- ===================== BOUTONS ===================== -->
+  <section class="view" data-view="buttons">
+    <div class="section-head section-head--row">
+      <div>
+        <h2>Réglage en cours</h2>
+        <p class="muted">Quel bouton de la télécommande lance quoi.</p>
+      </div>
+    </div>
+    <div class="quick">
+      <button class="chip-btn" data-assign="pause"><svg viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg>Affecter la pause</button>
+      <button class="chip-btn" data-assign="home"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>Affecter le retour stand alone</button>
+    </div>
+    <div class="bindings" id="bindings"></div>
+  </section>
+
+  <!-- ===================== CLÉ USB ===================== -->
+  <section class="view" data-view="usb">
+    <div class="section-head section-head--row">
+      <div>
+        <h2>Clé USB <span class="tag" id="usbLabel"></span></h2>
+        <p class="muted" id="usbInfo">Relisez la clé pour voir les nouveaux fichiers.</p>
+      </div>
+      <button class="btn btn--primary" id="btnScan"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg><span>Relire la clé</span></button>
+    </div>
+    <div class="filters" role="tablist">
+      <button class="filter is-on" data-filter="new">Nouveaux</button>
+      <button class="filter" data-filter="free">Non affectés</button>
+      <button class="filter" data-filter="all">Tous</button>
+    </div>
+    <h3 class="sub">Vidéos</h3>
+    <div class="files" id="videos"></div>
+    <h3 class="sub">Images</h3>
+    <div class="files" id="images"></div>
+  </section>
+
+  <!-- ===================== RÉGLAGES ===================== -->
+  <section class="view" data-view="settings">
+    <div class="section-head"><h2>Lecture</h2></div>
+    <article class="card form">
+      <label class="field">
+        <span class="field__top"><span>Fondu au noir entre deux vidéos</span><output id="oFade"></output></span>
+        <input type="range" min="0" max="5" step="0.1" data-setting="fade_s">
+        <small class="muted">À chaque changement : stand alone vers vidéo, vidéo vers vidéo, retour au stand alone, et entre deux répétitions du stand alone.</small>
+      </label>
+      <label class="field">
+        <span class="field__top"><span>Pause à la fin d'une vidéo lancée</span><output id="oPause"></output></span>
+        <input type="range" min="0" max="30" step="0.5" data-setting="end_pause_s">
+        <small class="muted">La dernière image reste affichée, puis fondu vers la vidéo stand alone.</small>
+      </label>
+      <label class="field">
+        <span class="field__top"><span>Volume</span><output id="oVol"></output></span>
+        <input type="range" min="0" max="100" step="1" data-setting="volume">
+      </label>
+      <div class="toggle-row"><div><b>Couper le son de toutes les vidéos</b><small class="muted">Chaque bouton peut aussi être muet individuellement.</small></div><input type="checkbox" class="switch" data-setting="mute_all"></div>
+      <div class="toggle-row"><div><b>Relancer la vidéo si on rappuie sur son bouton</b></div><input type="checkbox" class="switch" data-setting="same_button_restarts"></div>
+    </article>
+
+    <div class="section-head"><h2>Images</h2></div>
+    <article class="card form">
+      <div class="seg" data-setting-seg="image_mode">
+        <button data-v="hold">Tant que le bouton est enfoncé</button>
+        <button data-v="toggle">Un appui affiche, un appui masque</button>
+      </div>
+      <small class="muted">Le second mode sert aux télécommandes qui n'indiquent pas le relâchement du bouton.</small>
+      <div class="toggle-row"><div><b>Mettre la vidéo en pause sous l'image</b></div><input type="checkbox" class="switch" data-setting="image_pauses_video"></div>
+    </article>
+
+    <div class="section-head section-head--row">
+      <div><h2>Télécommande Bluetooth</h2><p class="muted">Mettez la télécommande en mode appairage, puis recherchez.</p></div>
+      <button class="btn" id="btnBtScan"><svg viewBox="0 0 24 24"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></svg><span>Rechercher</span></button>
+    </div>
+    <article class="card list" id="btList"></article>
+    <article class="card list" id="inputList"></article>
+
+    <div class="section-head"><h2>Wi-Fi du lecteur</h2></div>
+    <article class="card form" id="netForm">
+      <label class="field"><span>Nom du réseau</span><input type="text" id="netSsid" maxlength="32" autocomplete="off"></label>
+      <label class="field"><span>Nouveau mot de passe (8 caractères minimum)</span><input type="password" id="netPass" maxlength="63" autocomplete="new-password" placeholder="Laisser vide pour ne pas changer"></label>
+      <div class="seg" id="netBand"><button data-v="bg">2,4 GHz</button><button data-v="a">5 GHz</button></div>
+      <button class="btn btn--primary" id="btnNet">Enregistrer le Wi-Fi</button>
+    </article>
+
+    <div class="section-head"><h2>Mot de passe de l'administration</h2><p class="muted" id="pwState"></p></div>
+    <form class="card form" id="pwForm" novalidate>
+      <label class="field" id="pwCurrentField" hidden><span>Mot de passe actuel</span><input type="password" id="pwCurrent" maxlength="128" autocomplete="current-password"></label>
+      <label class="field"><span>Nouveau mot de passe (6 caractères minimum)</span><input type="password" id="pwNew" maxlength="128" autocomplete="new-password"></label>
+      <label class="field"><span>Confirmer le nouveau mot de passe</span><input type="password" id="pwConfirm" maxlength="128" autocomplete="new-password"></label>
+      <button class="btn btn--primary" type="submit">Enregistrer le mot de passe</button>
+      <div class="row" id="pwMore" hidden>
+        <button class="btn btn--sm btn--ghost" type="button" id="pwLogout">Se déconnecter</button>
+        <button class="btn btn--sm btn--danger" type="button" id="pwRemove">Supprimer le mot de passe</button>
+      </div>
+    </form>
+
+    <div class="section-head section-head--row">
+      <div><h2>Mises à jour</h2><p class="muted" id="updVersion"></p></div>
+      <button class="btn" id="btnUpdCheck"><svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.34-5.66M20 4v5h-5"/></svg><span>Rechercher</span></button>
+    </div>
+    <article class="card form" id="updCard">
+      <div id="updInfo" class="upd-info"><span class="muted">Le lecteur interroge le dépôt GitHub. Il lui faut un accès à Internet : branchez un câble Ethernet le temps de la mise à jour.</span></div>
+      <div class="upd-progress" id="updProgress" hidden><div class="upd-bar"><i></i></div><pre class="diag" id="updLog"></pre></div>
+      <div class="row" id="updUsb"></div>
+      <details class="sub-details">
+        <summary>Retour arrière et jeton GitHub</summary>
+        <p class="muted">Le jeton ne sert que si le lecteur suit un dépôt privé.</p>
+        <label class="field"><span>Jeton GitHub en lecture seule <small class="muted" id="tokState"></small></span>
+          <input type="password" id="updToken" placeholder="github_pat_..." autocomplete="off"></label>
+        <div class="row"><button class="btn btn--sm" id="btnToken">Enregistrer le jeton</button>
+          <button class="btn btn--sm btn--ghost" id="btnRollback">Revenir à la version précédente</button></div>
+      </details>
+    </article>
+
+    <details class="card advanced">
+      <summary>Réglages avancés et diagnostic</summary>
+      <div class="form">
+        <label class="field"><span>Décodage matériel (hwdec)</span>
+          <select data-setting="hwdec"><option value="v4l2m2m">v4l2m2m (recommandé Pi 3)</option><option value="v4l2m2m-copy">v4l2m2m-copy (saccade en 1080p)</option><option value="drm">drm</option><option value="auto-safe">auto-safe</option><option value="no">aucun (processeur)</option></select></label>
+        <label class="field"><span>Sortie vidéo</span>
+          <select data-setting="vo"><option value="gpu">gpu (fondus possibles)</option><option value="drm">drm (sans fondu)</option></select></label>
+        <label class="field"><span>Méthode de fondu</span>
+          <select data-setting="fade_method"><option value="overlay">fondu au noir</option><option value="brightness">fondu par la luminosité</option><option value="none">coupure franche</option></select></label>
+        <label class="field"><span>Mode d'affichage forcé</span><input type="text" data-setting="drm_mode" placeholder="vide = mode de la TV, ex. 1920x1080@60"></label>
+        <label class="field"><span>Sortie audio</span><select data-setting="audio_device" id="audioSel"><option value="auto">Automatique</option></select></label>
+        <button class="btn" id="btnDiag">Afficher le diagnostic</button>
+        <pre class="diag" id="diag" hidden></pre>
+        <div class="row">
+          <button class="btn btn--ghost" data-power="reboot">Redémarrer</button>
+          <button class="btn btn--danger" data-power="poweroff">Éteindre</button>
+        </div>
+      </div>
+    </details>
+    <p class="foot mono" id="foot"></p>
+  </section>
+  <!-- ===================== À PROPOS ===================== -->
+  <section class="view" data-view="about">
+    <div class="section-head"><h2>À propos</h2><p class="muted">Une réalisation de Crystal Trois.</p></div>
+    <article class="card about">
+      <img src="/img/logo-on-dark.png" alt="" width="56" height="56">
+      <h3>Le dispositif</h3>
+      <ul>
+        <li>Un lecteur vidéo autonome sur Raspberry Pi, relié à un téléviseur en HDMI : à l'écran, uniquement vos contenus.</li>
+        <li>Une vidéo stand alone démarre à l'allumage et tourne en boucle, avec un fondu au noir.</li>
+        <li>Chaque bouton de la télécommande lance une vidéo de la clé USB ou affiche une image tant qu'il est enfoncé.</li>
+        <li>Tout se règle depuis un téléphone ou un ordinateur, par le Wi-Fi du lecteur, sans application à installer.</li>
+      </ul>
+      <div class="row">
+        <a class="btn btn--primary" href="https://video-player.crystal-trois.com" target="_blank" rel="noopener">Site du lecteur</a>
+      </div>
+    </article>
+
+    <div class="section-head"><h2>Qui est Crystal Trois</h2><p class="muted">IA, data et automatisation : accompagnement des fonds, des comités de direction et des dirigeants, et outils conçus et mis en production.</p></div>
+    <div class="works">
+      <a class="card work" href="https://crystal-trois.com" target="_blank" rel="noopener">
+        <span class="work__t"><b>crystal-trois.com</b></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+      </a>
+    </div>
+
+    <div class="section-head"><h2>Nos autres réalisations</h2></div>
+    <div class="works">
+      <a class="card work" href="https://minitel-gpt.herard.com" target="_blank" rel="noopener">
+        <span class="work__t"><b>Minitel GPT</b><small class="muted">Un Minitel des années 80 transformé en terminal de conversation avec une IA.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+      </a>
+      <a class="card work" href="https://mtrackr.herard.com" target="_blank" rel="noopener">
+        <span class="work__t"><b>M-TrackR</b><small class="muted">L'application iPhone qui annonce vos morceaux à la voix, comme à la radio dans les années 80.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+      </a>
+      <a class="card work" href="https://listen-ai-pro.com" target="_blank" rel="noopener">
+        <span class="work__t"><b>Listen AI Pro</b><small class="muted">Enregistrement et transcription par IA des réunions, conférences et entretiens.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+      </a>
+      <a class="card work" href="https://ideat-ia.com" target="_blank" rel="noopener">
+        <span class="work__t"><b>Ideat-IA</b><small class="muted">Aide à la décision : un collège d'experts tenus par plusieurs IA débat de votre projet et remet un rapport.</small></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>
+      </a>
+    </div>
+    <p class="muted about__note">Ces liens demandent un accès à Internet, que le Wi-Fi du lecteur ne fournit pas.</p>
+  </section>
+</main>
+
+<nav class="tabs" aria-label="Navigation">
+  <button class="tab is-active" data-go="live"><svg viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><span>En direct</span></button>
+  <button class="tab" data-go="buttons"><svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="5"/><circle cx="12" cy="8" r="1.6"/><path d="M10 13h4M10 16h4"/></svg><span>Boutons</span></button>
+  <button class="tab" data-go="usb"><svg viewBox="0 0 24 24"><path d="M8 2h8v6H8zM6 8h12v11a3 3 0 0 1-3 3H9a3 3 0 0 1-3-3z"/></svg><span>Clé USB</span><b class="badge" id="newBadge" hidden></b></button>
+  <button class="tab" data-go="settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span>Réglages</span><b class="badge" id="updBadge" hidden>1</b></button>
+  <button class="tab" data-go="about"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/></svg><span>À propos</span></button>
+</nav>
+
+<!-- Connexion, si un mot de passe a été créé -->
+<div class="login" id="login" hidden>
+  <form class="card form login__card" id="loginForm">
+    <h2>Mot de passe</h2>
+    <p class="muted">L'administration de ce lecteur est protégée.</p>
+    <label class="field"><span>Mot de passe</span><input type="password" id="loginPass" maxlength="128" autocomplete="current-password" required></label>
+    <p class="err-txt" id="loginError" hidden></p>
+    <button class="btn btn--primary" type="submit">Se connecter</button>
+  </form>
+</div>
+
+<!-- Feuille d'affectation -->
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet__scrim" data-close></div>
+  <div class="sheet__panel" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet__grip"></div>
+    <h2 id="sheetTitle">Affecter un bouton</h2>
+    <div class="sheet__target" id="sheetTarget"></div>
+    <div class="learn" id="learn">
+      <div class="learn__ring"><span></span><span></span><span></span>
+        <svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="5"/><circle cx="12" cy="8" r="1.6"/></svg>
+      </div>
+      <p class="learn__txt" id="learnTxt">Appuyez sur le bouton de la télécommande à utiliser.</p>
+    </div>
+    <div class="sheet__form" id="sheetForm" hidden>
+      <div class="keycap" id="keycap"></div>
+      <label class="field"><span>Nom affiché (facultatif)</span><input type="text" id="bLabel" maxlength="80"></label>
+      <div class="toggle-row" id="bMuteRow"><div><b>Couper le son de cette vidéo</b></div><input type="checkbox" class="switch" id="bMute"></div>
+    </div>
+    <div class="row row--end">
+      <button class="btn btn--ghost" data-close>Annuler</button>
+      <button class="btn" id="btnRetry" hidden>Autre bouton</button>
+      <button class="btn btn--primary" id="btnSave" hidden>Enregistrer</button>
+    </div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="/i18n.js" defer></script>
+<script src="/app.js" defer></script>
+</body>
+</html>

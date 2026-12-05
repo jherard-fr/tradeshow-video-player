@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+dev-data/
+dev-media/
+.claude/
+.vscode/
+.idea/
+*.log
+
+# secrets de préparation de carte SD (jamais commités)
+*.local.txt

@@ -1,0 +1,22 @@
+name: tests
+on:
+  push:
+  pull_request:
+jobs:
+  linux:
+    # Même base que Raspberry Pi OS (Debian) : liens symboliques, chemins POSIX
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"   # Python de Raspberry Pi OS Bookworm
+      - run: pip install fastapi uvicorn pillow httpx
+      - run: python -m compileall -q c3vp
+      - run: python -m unittest discover -s tests -v
+      - run: bash -n system/*.sh
+      - name: Démarrage du serveur (lecteur simulé)
+        run: |
+          mkdir -p /tmp/media && C3VP_PLAYER=fake C3VP_DATA=/tmp/data C3VP_MEDIA=/tmp/media C3VP_RUN=/tmp/run C3VP_PORT=8099 python -m c3vp &
+          for i in $(seq 1 20); do curl -sf http://127.0.0.1:8099/api/health && break; sleep 1; done
+          curl -sf http://127.0.0.1:8099/api/state | python -c "import sys,json; d=json.load(sys.stdin); print(d['version'], d['status']['mode'])"

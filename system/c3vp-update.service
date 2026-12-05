@@ -1,0 +1,12 @@
+[Unit]
+Description=Tradeshow Video Player - installation d'une mise à jour
+# Lancé à la demande par l'interface (systemctl start, autorisé par polkit)
+
+[Service]
+Type=oneshot
+User=root
+WorkingDirectory=/opt/c3vp/current
+ExecStart=/usr/bin/python3 -m c3vp.updater run
+Environment=PYTHONUNBUFFERED=1
+Environment=C3VP_DATA=/var/lib/c3vp
+TimeoutStartSec=1800

@@ -1,0 +1,267 @@
+# Tradeshow Video Player
+
+*[English version](README.md)*
+
+Un lecteur vidéo autonome pour salons, vitrines, accueils et expositions : un Raspberry Pi branché en HDMI sur un téléviseur, piloté par une télécommande, réglé depuis un téléphone. Ni cloud, ni compte, ni abonnement, et **rien d'autre à l'écran que vos contenus**.
+
+Une réalisation de [Crystal Trois](https://crystal-trois.com) - [video-player.crystal-trois.com](https://video-player.crystal-trois.com)
+
+## Fonctions
+
+- Une **vidéo stand alone** démarre à l'allumage et tourne en boucle à l'infini, avec un fondu au noir entre deux répétitions.
+- Chaque **bouton de la télécommande** peut lancer une vidéo. À la fin, courte pause sur la dernière image, puis fondu et retour à la boucle.
+- Un bouton peut afficher une **image de la clé USB tant qu'il est enfoncé**.
+- Pause, retour à la boucle, volume et son coupé depuis la télécommande.
+- Durée du fondu et pause de fin réglables ; son coupé global ou par vidéo.
+- Administration web (français et anglais) par le **Wi-Fi du lecteur**, avec portail captif.
+- **Mises à jour depuis GitHub** : l'interface annonce une nouvelle version, montre son contenu et l'installe, avec autotest, contrôle de santé et **retour arrière automatique**.
+- À l'allumage, et tant qu'il n'y a pas de vidéo stand alone ou de clé USB, l'écran montre le logo, un QR code et **l'adresse IP du lecteur** ; à l'allumage, un compte à rebours de 15 secondes précède la vidéo.
+- **Mot de passe d'administration** facultatif, créé dans l'interface web.
+
+## Sommaire
+
+1. [Matériel](#matériel)
+2. [Modèles de Raspberry Pi compatibles](#modèles-de-raspberry-pi-compatibles)
+3. [Télécommande](#télécommande)
+4. [Installation](#installation)
+5. [Notice d'utilisation](#notice-dutilisation)
+6. [Formats de vidéos et d'images](#formats-de-vidéos-et-dimages)
+7. [Mises à jour](#mises-à-jour)
+8. [Sécurité](#sécurité)
+9. [Dépannage](#dépannage)
+10. [Développement et licence](#développement-et-licence)
+
+## Matériel
+
+| Élément | Recommandation |
+|---|---|
+| Carte | Raspberry Pi 3B+ (voir ci-dessous) |
+| Alimentation | Bloc officiel 5,1 V 2,5 A pour un Pi 3B+. Une alimentation faible provoque des saccades. |
+| Carte microSD | 16 Go ou plus, classe A1 |
+| Clé USB | FAT32, exFAT ou NTFS. Montée en lecture seule : rien n'y est jamais écrit. |
+| Téléviseur ou écran | Entrée HDMI (le son passe par le HDMI) |
+| Télécommande | Bluetooth HID (voir ci-dessous) |
+| Câble Ethernet | Pour l'installation et les mises à jour en ligne (le Wi-Fi sert au hotspot) |
+
+## Modèles de Raspberry Pi compatibles
+
+L'image d'installation est Raspberry Pi OS Lite **64 bits**. Seul le 3B+ a été essayé sur le matériel ; les autres lignes sont des pronostics.
+
+| Modèle | État | Remarques |
+|---|---|---|
+| **3B+** | **Validé, recommandé** | H.264 jusqu'au 1080p30, décodé en matériel |
+| 3B | Devrait fonctionner, non essayé | Même puce vidéo, un peu moins rapide |
+| 3A+ | Devrait fonctionner, non essayé | 512 Mo de mémoire, pas de prise Ethernet (adaptateur USB) |
+| Zero 2 W | Probable, non essayé | 512 Mo, mini HDMI, pas de prise Ethernet |
+| 4B, 400, CM4 | Bon candidat, non essayé | La sortie son suit la prise HDMI branchée. Le décodage matériel HEVC n'est pas exploité. |
+| 5 | Incertain | Pas de décodeur matériel H.264 ; réglages vidéo probablement à adapter |
+| 1, 2, Zero, Zero W | Non pris en charge | Trop anciens ou trop faibles |
+
+Si vous essayez un autre modèle, ouvrez une « issue » avec le résultat.
+
+## Télécommande
+
+### Modèle validé : BOXPUT BPR1S Plus, en Bluetooth
+
+Essayée sur un Pi 3B+, Wi-Fi du lecteur actif : **en Bluetooth, tous les appuis passent**. Avec son récepteur USB 2,4 GHz, environ la moitié des signaux se perdaient : ne pas le brancher.
+
+Appairage : récepteur débranché, maintenir **OK + Retour** jusqu'au clignotement, puis dans l'interface *Réglages > Télécommande Bluetooth*, lancer la recherche et choisir `BOXPUT | BPR1S`.
+
+Après une mise sous tension, **le premier appui ne fait que réveiller la télécommande** : le suivant agit.
+
+### Caractéristiques à retenir pour en choisir une autre
+
+Tout ce que Linux voit comme un clavier peut convenir : chaque bouton est appris depuis l'interface.
+
+| Critère | Pourquoi |
+|---|---|
+| **Bluetooth HID** (classique ou basse consommation) | Le protocole renvoie les signaux perdus. Les récepteurs USB 2,4 GHz sont de qualité très variable. |
+| Annoncée compatible **Linux** ou **Android TV** | Même protocole HID |
+| Signale **l'appui et le relâchement** | Nécessaire pour l'image tenue. Sinon, réglage « un appui affiche, un appui masque ». |
+| Assez de **boutons distincts** | Un par vidéo ou image, plus pause et retour |
+| **Flèches avec bouton central OK** | Le centre met en pause sans réglage |
+| Touche **effacement** | Relance la boucle sans réglage |
+| **Volume plus, moins et muet** | Pris en compte sans réglage |
+| **Pas seulement infrarouge** | L'infrarouge demande un récepteur en plus |
+
+Une télécommande 2,4 GHz à récepteur USB, ou celle du téléviseur par HDMI-CEC (si le téléviseur transmet les touches), peuvent aussi fonctionner.
+
+Pour vérifier un modèle sur le Pi : `sudo apt install evtest && sudo evtest`, choisir la télécommande et appuyer. Chaque touche doit afficher `value 1` à l'appui et `value 0` au relâchement.
+
+## Installation
+
+### Il vous faut
+
+Un Raspberry Pi, une carte microSD, un ordinateur avec lecteur SD, un câble Ethernet vers la box, un téléviseur HDMI, une clé USB avec vos vidéos, une télécommande.
+
+### Méthode A : carte SD qui s'installe toute seule (sans écran ni clavier)
+
+Préparée depuis un ordinateur avec Python 3 et Git (commandes utilisées sous Windows).
+
+1. Récupérer le code :
+   `git clone https://github.com/jherard-fr/tradeshow-video-player.git`
+   puis `cd tradeshow-video-player`.
+2. Créer au besoin une clé SSH de maintenance : `ssh-keygen -t ed25519 -f $HOME/.ssh/c3vp_pi`
+3. Générer les fichiers : `python tools/prepare_sd.py files carte --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.3.0`
+4. Écrire **Raspberry Pi OS Lite (64-bit)** avec Raspberry Pi Imager en ligne de commande (administrateur sous Windows) :
+   `rpi-imager-cli.cmd --cloudinit-userdata carte\user-data --cloudinit-networkconfig carte\network-config image.img.xz \\.\PhysicalDriveN`
+   Vérifier soigneusement le numéro du disque : il est entièrement effacé.
+5. Copier le dossier `carte\c3vp` à la racine de la partition `bootfs`.
+6. Mettre la carte dans le Pi, brancher Ethernet, TV et alimentation. Compter 15 à 30 minutes : le Pi redémarre seul et le Wi-Fi `Crystal-Trois-Player` apparaît.
+
+Le mot de passe du Wi-Fi est noté dans `acces-carte.local.txt` dans le dossier du projet (exclu de Git). En cas de problème, remettre la carte dans l'ordinateur et lire `c3vp/install.log` sur `bootfs`.
+
+### Méthode B : installation manuelle
+
+1. Avec Raspberry Pi Imager, écrire **Raspberry Pi OS Lite (64-bit)**. Dans les réglages avancés : nom d'hôte (par exemple `crystal-player`), SSH activé, un utilisateur, pays Wi-Fi.
+2. Démarrer le Pi relié par Ethernet et s'y connecter en SSH.
+3. Installer :
+
+```bash
+sudo apt update && sudo apt install -y git dnsmasq-base
+git clone https://github.com/jherard-fr/tradeshow-video-player.git
+cd tradeshow-video-player
+sudo bash system/install.sh --ssid "Crystal-Trois-Player" --password "un-mot-de-passe"
+sudo reboot
+```
+
+Sans `--password`, un mot de passe est généré et affiché à la fin : notez-le. `--band a` choisit le 5 GHz (non essayé).
+
+### Premier réglage
+
+Au premier démarrage, la TV affiche l'écran au logo avec **l'adresse IP du lecteur** dans le coin inférieur droit.
+
+1. Connecter le téléphone au Wi-Fi du lecteur. L'interface s'ouvre seule ; sinon **http://10.42.0.1**. Sur Android, couper les données mobiles si la page ne s'ouvre pas.
+2. Insérer la clé USB, onglet **Clé USB** : les fichiers apparaissent avec vignette et indicateur de compatibilité.
+3. Choisir la **vidéo stand alone**.
+4. Appairer la télécommande (**Réglages > Télécommande Bluetooth**).
+5. Sur chaque vidéo ou image, **Affecter un bouton** et appuyer sur le bouton voulu.
+6. Régler fondu, pause de fin et volume dans **Réglages**.
+7. Changer au besoin le nom ou le mot de passe du Wi-Fi dans **Réglages**.
+8. Créer un **mot de passe d'administration** (**Réglages > Mot de passe de l'administration**) : il n'y en a aucun par défaut.
+
+## Notice d'utilisation
+
+### Sur le téléviseur
+
+| Situation | Comportement |
+|---|---|
+| Démarrage | Logo, QR code et adresse IP pendant 15 secondes avec compte à rebours, puis fondu vers la vidéo stand alone, en boucle à l'infini. Un bouton de la télécommande écourte l'attente. |
+| Fin de la vidéo stand alone | Fondu au noir, retour au début, fondu d'entrée |
+| Bouton vidéo | Fondu, vidéo, pause sur la dernière image, fondu, retour à la boucle |
+| Autre bouton vidéo pendant une lecture | Fondu puis nouvelle vidéo |
+| Même bouton pendant sa vidéo | La relance (désactivable) |
+| Bouton pause, ou centre OK | Pause et reprise |
+| Bouton retour, ou effacement | Retour au début de la vidéo stand alone |
+| Bouton image | Image plein écran tant qu'il est enfoncé ; la vidéo dessous se met en pause (réglable). L'adresse IP du lecteur s'affiche discrètement en bas à droite. |
+| Volume plus, moins, muet | Pas de 5 %, appui maintenu pour continuer ; le niveau est mémorisé, muet est temporaire |
+| Clé retirée | Écran au logo, puis reprise au retour de la clé |
+
+Une affectation que vous faites reste toujours prioritaire sur l'effet d'origine d'une touche. Un bouton déjà affecté est refusé : retirer d'abord l'affectation existante.
+
+### Astuce : un bouton image pour montrer un QR code
+
+La fonction image est idéale pour afficher un **QR code** (site web, plaquette, formulaire de contact, prise de rendez-vous). Placer l'image du QR code sur la clé USB, l'affecter à un bouton, puis **maintenir le bouton** pendant que les visiteurs scannent : la vidéo se met en pause dessous et reprend au relâchement. Pour un affichage plus long, choisir *Réglages > Images > Un appui affiche, un appui masque*. Préférer un code grand, sur fond uni, avec une marge autour, et le tester avec un téléphone depuis la place des visiteurs.
+
+### Trouver l'adresse IP du lecteur
+
+Elle sert à administrer le lecteur par le réseau câblé. Elle s'affiche dans le coin inférieur droit de l'écran :
+
+- sur l'écran au logo, au **premier démarrage** et pendant les 15 secondes qui suivent chaque allumage ;
+- à chaque **appui sur un bouton image**.
+
+### Dans l'interface web
+
+| Onglet | Usage |
+|---|---|
+| **En direct** | Lecture en cours, pause, retour à la boucle, **télécommande virtuelle**, vidéo stand alone |
+| **Boutons** | Affectations : libellé, son coupé, retrait ; boutons pause et retour |
+| **Clé USB** | Relire la clé (les nouveaux fichiers sont signalés), choisir la vidéo stand alone, affecter |
+| **Réglages** | Fondu, pause de fin, volume, mode image, Bluetooth, Wi-Fi, mot de passe d'administration, mises à jour, réglages avancés et diagnostic, redémarrage et extinction |
+| **À propos** | Présentation du projet |
+
+Les affectations sont enregistrées par chemin de fichier : une nouvelle clé avec la même arborescence les conserve. Un fichier introuvable est signalé en rouge.
+
+### Accéder à l'interface
+
+- Par le Wi-Fi du lecteur : **http://10.42.0.1**
+- Par Ethernet : `http://` suivi de l'adresse IP affichée sur la TV (voir ci-dessus).
+
+### Maintenance en SSH
+
+`ssh -i $HOME/.ssh/c3vp_pi crystal@<adresse>` pour une carte auto-installée, ou votre utilisateur pour une installation manuelle.
+
+## Formats de vidéos et d'images
+
+### Recommandé (Raspberry Pi 3B+)
+
+| Propriété | Valeur |
+|---|---|
+| Codec | **H.264 (AVC)** 8 bits, profil High, niveau 4.1 |
+| Définition | **1920 x 1080** au maximum, dans les deux dimensions |
+| Cadence | **30 images/s** au maximum |
+| Format des pixels | yuv420p |
+| Son | AAC |
+| Conteneur | MP4 |
+
+### Pris en charge
+
+- **Conteneurs** : `.mp4 .m4v .mkv .mov .avi .webm .ts .m2ts .mts .mpg .mpeg .wmv .flv .ogv .3gp`
+- **Codecs** : tout ce que décode ffmpeg, mais seul le H.264 est accéléré ici. HEVC (H.265), VP9, AV1 ou H.264 10 bits passent par le processeur et saccadent en haute définition. Pas de 4K.
+- **Images** : `.jpg .jpeg .png .webp .bmp .gif .tif .tiff` (affichées fixes)
+
+L'interface classe chaque fichier : **Fluide**, **À tester** ou **Lecture risquée**.
+
+### Convertir
+
+[HandBrake](https://handbrake.fr), préréglage *General > Fast 1080p30*, ou ffmpeg :
+
+```bash
+ffmpeg -i source.mov -c:v libx264 -preset slow -crf 20 -profile:v high -level 4.1 \
+  -pix_fmt yuv420p -vf "scale=w=1920:h=1080:force_original_aspect_ratio=decrease:force_divisible_by=2" \
+  -c:a aac -b:a 160k -movflags +faststart sortie.mp4
+```
+
+Ajouter `-r 30` (ou `-r 25`) pour une source en 50 ou 60 images/s.
+
+## Mises à jour
+
+Brancher un câble Ethernet sur le lecteur. Il recherche seul une nouvelle version (peu après le démarrage, puis toutes les quelques heures) et l'interface affiche une bannière. L'ouvrir pour lire **ce que contient la mise à jour**, puis **Installer**. *Réglages > Mises à jour > Rechercher* interroge immédiatement.
+
+La nouvelle version est téléchargée, testée, mise en service et contrôlée. **Au moindre échec, la version en service est conservée ou remise en place.** Les trois dernières versions restent sur la carte, et un bouton permet de revenir en arrière.
+
+Sans Internet : poser l'archive `.tar.gz` d'une version à la racine de la clé USB, un bouton d'installation apparaît.
+
+Pour suivre une copie privée du dépôt, coller un jeton GitHub en lecture seule (*Contents : Read-only*) dans *Réglages > Mises à jour*.
+
+### Publier une version (mainteneurs)
+
+1. Augmenter `__version__` dans `c3vp/__init__.py` (`X.Y.Z`).
+2. Commit, push, attendre les tests.
+3. `gh release create vX.Y.Z --title "vX.Y.Z" --notes "Ce qui change"` : ces notes sont lues par les utilisateurs avant la mise à jour.
+
+## Sécurité
+
+- **Il n'y a aucun mot de passe par défaut.** Toute personne connectée au Wi-Fi du lecteur, ou au réseau câblé sur lequel il est branché, peut alors utiliser l'interface, y compris installer une mise à jour ou éteindre le lecteur. L'adresse IP étant affichée sur la TV, **créer un mot de passe** dans *Réglages > Mot de passe de l'administration* (6 caractères minimum).
+- Seule une empreinte salée est enregistrée. L'interface est en HTTP simple : ne pas réutiliser un mot de passe sensible, et garder le mot de passe Wi-Fi privé.
+- Mot de passe oublié : en SSH, lancer `sudo rm /var/lib/c3vp/auth.json`, puis recharger la page. La télécommande fonctionne sans mot de passe.
+- Les mises à jour installent du code exécuté avec les droits administrateur : ne suivre qu'un dépôt de confiance.
+- Le lecteur tourne sous un utilisateur sans privilèges ; la clé USB est montée en lecture seule.
+
+## Dépannage
+
+| Symptôme | À essayer |
+|---|---|
+| Écran noir ou mpv qui ne démarre pas | *Réglages avancés et diagnostic* affiche la dernière erreur. Après trois échecs, repli sur le décodage automatique. |
+| Saccades | Vérifier l'indicateur du fichier et le convertir ; vérifier l'alimentation |
+| Pas de son | Volume du téléviseur, son coupé, *Réglages avancés > Sortie audio* |
+| Télécommande sans effet | Appuyer une fois pour la réveiller ; l'appairer de nouveau ; avec un récepteur 2,4 GHz, préférer le Bluetooth |
+| Rapport matériel | `sudo bash /opt/c3vp/current/system/diag.sh` |
+
+Pas encore validé sur le matériel : coupure franche de l'alimentation, longue veille de la télécommande, hotspot 5 GHz, portail captif selon les téléphones, clé retirée en pleine lecture puis remise.
+
+## Développement et licence
+
+L'organisation du code, le fonctionnement et le mode de développement avec lecteur simulé sont décrits dans la [version anglaise](README.md#how-it-works).
+
+Code sous [licence Apache 2.0](LICENSE). Le nom et le logo Crystal Trois sont des marques, non couvertes par la licence (voir [NOTICE](NOTICE)). Polices fournies sous [SIL Open Font License 1.1](c3vp/static/fonts/OFL.txt).

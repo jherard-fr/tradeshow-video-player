@@ -1,0 +1,2 @@
+# Tradeshow Video Player : montage automatique des clés USB (lecture seule)
+ACTION=="add", SUBSYSTEM=="block", ENV{ID_BUS}=="usb", ENV{ID_FS_USAGE}=="filesystem", RUN{program}+="/usr/local/lib/c3vp/usb-mount.sh $devnode"

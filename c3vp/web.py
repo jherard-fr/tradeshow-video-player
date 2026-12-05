@@ -1,0 +1,547 @@
+"""API HTTP et interface d'administration (servie sur le hotspot)."""
+from __future__ import annotations
+
+import asyncio
+import ipaddress
+import json
+import logging
+import os
+import time
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+
+from . import __version__, media, system, updater
+from .auth import Auth
+from .config import ACTIONS, IS_LINUX, STATIC_DIR, Store
+from .engine import Engine
+from .remote import RemoteManager
+
+log = logging.getLogger("c3vp.web")
+
+PORTAL_IP = os.environ.get("C3VP_PORTAL_IP", "10.42.0.1")
+ALLOWED_HOSTS = {PORTAL_IP, "player.lan", "crystal.lan", "localhost", "127.0.0.1"}
+COOKIE = "c3vp_session"
+OPEN_API = {"/api/health", "/api/auth", "/api/auth/login"}   # sans mot de passe
+HW_KEYS = {"hwdec", "vo", "gpu_context", "audio_device", "drm_mode", "fade_method"}
+
+
+def is_portal_probe(host_header: str) -> bool:
+    """Vrai si la requête vise un nom étranger au lecteur (test de connexion
+    d'un téléphone) et doit être renvoyée vers l'interface. Une adresse IP,
+    quelle qu'elle soit, désigne déjà le lecteur (accès par câble Ethernet)."""
+    host = (host_header or "").strip().lower()
+    if host.startswith("["):                 # IPv6 : [adresse]:port
+        host = host[1:].split("]")[0]
+    elif host.count(":") == 1:
+        host = host.split(":")[0]
+    if not host or host in ALLOWED_HOSTS or host.endswith(".local"):
+        return False
+    try:
+        ipaddress.ip_address(host.split("%")[0])
+        return False
+    except ValueError:
+        return True
+
+
+def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = None) -> FastAPI:
+    app = FastAPI(title="Tradeshow Video Player", version=__version__, docs_url=None, redoc_url=None)
+    prober = media.Prober()
+    scan_state: dict = {"videos": [], "images": [], "at": None, "busy": False}
+    update_cache: dict = {}
+    thumb_lock = asyncio.Semaphore(1)
+    auth = Auth(store.path.parent / "auth.json")
+
+    def signed_in(request: Request) -> bool:
+        return not auth.is_set() or auth.valid_token(request.cookies.get(COOKIE))
+
+    # ---------- portail captif ----------
+    @app.middleware("http")
+    async def captive_portal(request: Request, call_next):
+        if IS_LINUX and is_portal_probe(request.headers.get("host", "")):
+            # Android (generate_204), iOS (hotspot-detect), Windows (connecttest)...
+            return RedirectResponse(f"http://{PORTAL_IP}/", status_code=302)
+        path = request.url.path
+        if path.startswith("/api/") and path not in OPEN_API and not signed_in(request):
+            resp = JSONResponse({"error": "Mot de passe requis"}, status_code=401)
+        else:
+            resp = await call_next(request)
+        if request.url.path.startswith("/api/"):
+            resp.headers["Cache-Control"] = "no-store"
+        return resp
+
+    # ---------- helpers ----------
+    def binding_index() -> dict[str, list[dict]]:
+        idx: dict[str, list[dict]] = {}
+        for b in store.bindings:
+            if b.get("target"):
+                idx.setdefault(b["target"], []).append(b)
+        return idx
+
+    async def do_scan() -> dict:
+        scan_state["busy"] = True
+        engine.notify()
+        try:
+            known_before = set(store.data["known_files"])
+            listing = await asyncio.to_thread(media.scan, engine.root)
+            for v in listing["videos"]:
+                v["probe"] = await asyncio.to_thread(prober.probe, v["path"], engine.root)
+            for item in listing["videos"] + listing["images"]:
+                item["new"] = item["path"] not in known_before
+            store.remember_files([i["path"] for i in listing["videos"] + listing["images"]])
+            scan_state.update(listing, at=time.time())
+            asyncio.create_task(engine.prepare_overlays())
+            return listing
+        finally:
+            scan_state["busy"] = False
+            engine.notify()
+
+    def full_state() -> dict:
+        present = {i["path"] for i in scan_state["videos"] + scan_state["images"]}
+        bindings = []
+        for b in store.bindings:
+            item = dict(b)
+            item["missing"] = bool(b.get("target")) and (not engine.usb or (
+                scan_state["at"] is not None and b["target"] not in present))
+            bindings.append(item)
+        idx = binding_index()
+        sa = store.standalone
+        def decorate(items):
+            out = []
+            for i in items:
+                i = dict(i)
+                i["keys"] = [{"code": b["key_code"], "name": b.get("key_name")} for b in idx.get(i["path"], [])]
+                i["standalone"] = bool(sa and sa.get("path") == i["path"])
+                out.append(i)
+            return out
+        return {
+            "version": __version__,
+            "update": update_notice(),
+            "status": engine.status(),
+            "settings": store.settings,
+            "standalone": sa,
+            "bindings": bindings,
+            "media": {"videos": decorate(scan_state["videos"]), "images": decorate(scan_state["images"]),
+                      "scanned_at": scan_state["at"], "busy": scan_state["busy"],
+                      "label": media.usb_label(engine.root) if engine.usb else None},
+            "remotes": remotes.describe() if remotes else [],
+            "remote_support": bool(remotes and remotes.available),
+        }
+
+    async def body(request: Request) -> dict:
+        try:
+            data = await request.json()
+        except (json.JSONDecodeError, ValueError):
+            raise HTTPException(400, "JSON invalide")
+        if not isinstance(data, dict):
+            raise HTTPException(400, "Objet JSON attendu")
+        return data
+
+    # ---------- mot de passe de l'administration ----------
+    def open_session(resp: JSONResponse) -> JSONResponse:
+        resp.set_cookie(COOKIE, auth.make_token(), max_age=30 * 86400, httponly=True, samesite="strict")
+        return resp
+
+    async def verify(request: Request, password: str):
+        client = request.client.host if request.client else "?"
+        if auth.blocked(client):
+            raise HTTPException(429, "Trop d'essais : patientez une minute")
+        if not await asyncio.to_thread(auth.check, password):
+            auth.failed(client)
+            raise HTTPException(403, "Mot de passe incorrect")
+        auth.succeeded(client)
+
+    @app.get("/api/auth")
+    async def auth_state(request: Request):
+        return {"required": auth.is_set(), "authenticated": signed_in(request)}
+
+    @app.post("/api/auth/login")
+    async def auth_login(request: Request):
+        d = await body(request)
+        if not auth.is_set():
+            return {"ok": True}
+        await verify(request, str(d.get("password") or ""))
+        return open_session(JSONResponse({"ok": True}))
+
+    @app.post("/api/auth/logout")
+    async def auth_logout():
+        resp = JSONResponse({"ok": True})
+        resp.delete_cookie(COOKIE)
+        return resp
+
+    @app.put("/api/auth/password")
+    async def auth_password(request: Request):
+        """Crée, change ou supprime (password vide) le mot de passe."""
+        d = await body(request)
+        password = str(d.get("password") or "")
+        if auth.is_set():
+            await verify(request, str(d.get("current") or ""))
+        if not password:
+            auth.clear()
+            resp = JSONResponse({"ok": True, "required": False})
+            resp.delete_cookie(COOKIE)
+            return resp
+        try:
+            await asyncio.to_thread(auth.set_password, password)
+        except (ValueError, OSError) as e:
+            raise HTTPException(400, str(e))
+        return open_session(JSONResponse({"ok": True, "required": True}))
+
+    # ---------- mise à jour disponible ----------
+    def update_notice() -> dict:
+        c = update_cache.get("check") or {}
+        return {"available": bool(c.get("available")), "latest": c.get("latest")}
+
+    async def check_updates() -> dict:
+        info = await asyncio.to_thread(updater.check_latest)
+        changed = update_cache.get("check", {}).get("latest") != info["latest"]
+        update_cache["check"] = info
+        if changed:
+            engine.notify()     # les pages ouvertes affichent l'annonce
+        return info
+
+    async def watch_updates(first: float = 20, ok: float = 6 * 3600, retry: float = 300):
+        """Recherche en tâche de fond. Sans Internet (cas courant : seul le
+        Wi-Fi du lecteur est actif), nouvel essai quelques minutes plus tard."""
+        await asyncio.sleep(first)
+        while True:
+            delay = ok
+            try:
+                await check_updates()
+            except RuntimeError as e:
+                log.debug("recherche de mise à jour : %s", e)
+                delay = retry
+            except Exception:
+                log.exception("recherche de mise à jour")
+                delay = retry
+            await asyncio.sleep(delay)
+
+    app.state.watch_updates = watch_updates
+
+    # ---------- lecture de l'état ----------
+    @app.get("/api/state")
+    async def get_state():
+        if scan_state["at"] is None and engine.usb and not scan_state["busy"]:
+            scan_state["busy"] = True  # la page reçoit "lecture en cours" tout de suite
+            asyncio.create_task(do_scan())
+        return full_state()
+
+    @app.get("/api/events")
+    async def events(request: Request):
+        queue: asyncio.Queue = asyncio.Queue(maxsize=5)
+
+        def push():
+            try:
+                queue.put_nowait(1)
+            except asyncio.QueueFull:
+                pass
+
+        engine.listeners.append(push)
+
+        async def gen():
+            try:
+                yield "retry: 2000\n\n"
+                push()
+                while True:
+                    # mot de passe créé ou changé ailleurs : le flux s'arrête
+                    if await request.is_disconnected() or not signed_in(request):
+                        break
+                    try:
+                        await asyncio.wait_for(queue.get(), 15)
+                        payload = {"status": engine.status(), "busy": scan_state["busy"],
+                                   "update": update_notice(),
+                                   "remotes": remotes.describe() if remotes else []}
+                        yield f"data: {json.dumps(payload)}\n\n"
+                    except asyncio.TimeoutError:
+                        yield ": ping\n\n"
+            finally:
+                if push in engine.listeners:
+                    engine.listeners.remove(push)
+
+        return StreamingResponse(gen(), media_type="text/event-stream",
+                                 headers={"X-Accel-Buffering": "no"})
+
+    @app.post("/api/scan")
+    async def scan():
+        if not engine.usb:
+            raise HTTPException(409, "Aucune clé USB détectée")
+        await do_scan()
+        return full_state()
+
+    @app.get("/api/thumb")
+    async def thumb(path: str):
+        # Une vignette à la fois : le Pi 3B+ doit garder du processeur pour la vidéo
+        async with thumb_lock:
+            p = await asyncio.to_thread(media.thumbnail, path, engine.root)
+        if not p:
+            raise HTTPException(404, "Pas de vignette")
+        return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
+
+    @app.get("/api/probe")
+    async def probe(path: str):
+        return await asyncio.to_thread(prober.probe, path, engine.root)
+
+    # ---------- affectations ----------
+    @app.post("/api/learn")
+    async def learn():
+        fut = engine.learn()
+        try:
+            key = await asyncio.wait_for(fut, 20)
+        except (asyncio.TimeoutError, asyncio.CancelledError):
+            engine.cancel_learn()
+            raise HTTPException(408, "Aucun bouton reçu")
+        b = store.binding_for(key["code"])
+        return {"code": key["code"], "name": key["name"], "assigned": b}
+
+    @app.delete("/api/learn")
+    async def cancel_learn():
+        engine.cancel_learn()
+        return {"ok": True}
+
+    @app.post("/api/bindings")
+    async def add_binding(request: Request):
+        d = await body(request)
+        try:
+            code = int(d.get("key_code"))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Bouton invalide")
+        action = d.get("action")
+        if action not in ACTIONS:
+            raise HTTPException(400, "Action invalide")
+        target = d.get("target") or None
+        if action in ("video", "image"):
+            pool = scan_state["videos" if action == "video" else "images"]
+            if not target or target not in {i["path"] for i in pool}:
+                raise HTTPException(400, "Fichier introuvable sur la clé")
+        else:
+            target = None
+        existing = store.binding_for(code)
+        if existing:
+            what = existing.get("label") or existing.get("target") or existing["action"]
+            raise HTTPException(409, f"Ce bouton est déjà affecté ({what})")
+        b = {"key_code": code, "key_name": str(d.get("key_name") or "")[:40], "action": action,
+             "target": target, "label": str(d.get("label") or "")[:80], "mute": bool(d.get("mute"))}
+        store.add_binding(b)
+        if action == "image":
+            asyncio.create_task(engine.prepare_overlays())
+        engine.notify()
+        return full_state()
+
+    @app.patch("/api/bindings/{key_code}")
+    async def patch_binding(key_code: int, request: Request):
+        d = await body(request)
+        vals = {k: d[k] for k in ("label", "mute") if k in d}
+        if "label" in vals:
+            vals["label"] = str(vals["label"])[:80]
+        try:
+            store.update_binding(key_code, vals)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        return full_state()
+
+    @app.delete("/api/bindings/{key_code}")
+    async def del_binding(key_code: int):
+        if not store.remove_binding(key_code):
+            raise HTTPException(404, "Bouton inconnu")
+        engine.notify()
+        return full_state()
+
+    @app.put("/api/standalone")
+    async def set_standalone(request: Request):
+        d = await body(request)
+        path = d.get("path") or None
+        if path and path not in {v["path"] for v in scan_state["videos"]}:
+            raise HTTPException(400, "Vidéo introuvable sur la clé")
+        store.set_standalone(path, bool(d.get("mute")))
+        await engine.reload_standalone_if_current()
+        return full_state()
+
+    @app.put("/api/settings")
+    async def put_settings(request: Request):
+        d = await body(request)
+        before = {k: store.settings.get(k) for k in HW_KEYS}
+        try:
+            store.update_settings(d)
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        after = {k: store.settings.get(k) for k in HW_KEYS}
+        if before != after and hasattr(engine.player, "restart_with"):
+            await engine.player.restart_with(store.settings)
+        elif "mute_all" in d or "volume" in d:
+            if "volume" in d:
+                engine.muted = False
+            await engine.apply_volume()
+        engine.notify()
+        return full_state()
+
+    # ---------- télécommande virtuelle ----------
+    @app.post("/api/press")
+    async def press(request: Request):
+        d = await body(request)
+        try:
+            code = int(d.get("key_code"))
+        except (TypeError, ValueError):
+            raise HTTPException(400, "Bouton invalide")
+        if d.get("type") == "up":
+            await engine.key_up(code)
+        else:
+            b = store.binding_for(code)
+            await engine.key_down(code, (b or {}).get("key_name", ""), source="web")
+        return {"ok": True, "status": engine.status()}
+
+    @app.post("/api/control/{action}")
+    async def control(action: str):
+        if action == "pause":
+            await engine.toggle_pause()
+        elif action == "home":
+            await engine.go_home()
+        else:
+            raise HTTPException(404, "Action inconnue")
+        return {"ok": True, "status": engine.status()}
+
+    # ---------- Bluetooth ----------
+    @app.get("/api/bt")
+    async def bt_list():
+        return {"devices": await system.bt_devices()}
+
+    @app.post("/api/bt/scan")
+    async def bt_scan():
+        return {"devices": await system.bt_scan()}
+
+    @app.post("/api/bt/pair")
+    async def bt_pair(request: Request):
+        d = await body(request)
+        try:
+            return await system.bt_pair(d.get("mac", ""))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+    @app.post("/api/bt/remove")
+    async def bt_remove(request: Request):
+        d = await body(request)
+        try:
+            return await system.bt_remove(d.get("mac", ""))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+
+    # ---------- réseau, système ----------
+    @app.get("/api/network")
+    async def net_get():
+        return await system.hotspot_info()
+
+    @app.put("/api/network")
+    async def net_put(request: Request):
+        d = await body(request)
+        try:
+            await system.hotspot_update(d.get("ssid"), d.get("password"), d.get("band"))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        except RuntimeError as e:
+            raise HTTPException(500, str(e))
+        asyncio.create_task(system.hotspot_reapply())
+        return {"ok": True, "message": "Le hotspot redémarre : reconnectez-vous au nouveau réseau."}
+
+    @app.get("/api/diagnostics")
+    async def diagnostics():
+        return {"player": await engine.player.stats(), "audio_devices": await system.audio_devices(),
+                "remotes": remotes.describe() if remotes else []}
+
+    # ---------- mises à jour ----------
+    @app.get("/api/health")
+    async def health():
+        return {"ok": True, "version": __version__, "mode": engine.mode}
+
+    def usb_archives() -> list[dict]:
+        if not engine.usb:
+            return []
+        out = []
+        for p in sorted(engine.root.glob("*.tar.gz")):
+            if p.name.startswith("."):
+                continue
+            out.append({"path": p.name, "size": p.stat().st_size})
+        return out
+
+    async def updater_active() -> bool:
+        """État réel du service de mise à jour (le fichier d'état peut rester
+        sur "running" si le courant a été coupé pendant une mise à jour)."""
+        if not IS_LINUX:
+            return updater.read_status().get("state") == "running"
+        code, out = await system.run("systemctl", "is-active", "c3vp-update.service", timeout=5)
+        return out.strip() in ("active", "activating")
+
+    async def fresh_update_status() -> dict:
+        st = updater.read_status()
+        if st.get("state") == "running" and not await updater_active():
+            st = updater.write_status(state="error", error="Mise à jour interrompue (coupure ou arrêt). Vérifiez la version en service "
+                                      "ci-dessus ; vous pouvez relancer ou revenir à la version précédente.")
+        return st
+
+    @app.get("/api/update")
+    async def update_status():
+        st = await fresh_update_status()
+        return {"current": __version__, "status": st, "last_check": update_cache.get("check"),
+                "has_token": updater.get_token() is not None, "repo": updater.REPO,
+                "usb_archives": usb_archives()}
+
+    @app.post("/api/update/check")
+    async def update_check():
+        try:
+            return await check_updates()
+        except RuntimeError as e:
+            raise HTTPException(502, str(e))
+
+    @app.put("/api/update/token")
+    async def update_token(request: Request):
+        d = await body(request)
+        try:
+            updater.save_token(str(d.get("token") or ""))
+        except (ValueError, OSError) as e:
+            raise HTTPException(400, str(e))
+        return {"ok": True, "has_token": updater.get_token() is not None}
+
+    async def launch_updater(req: dict):
+        if await updater_active():
+            raise HTTPException(409, "Une mise à jour est déjà en cours")
+        await fresh_update_status()
+        updater.REQUEST_FILE.parent.mkdir(parents=True, exist_ok=True)
+        updater.REQUEST_FILE.write_text(json.dumps(req), encoding="utf-8")
+        code, out = await system.run("systemctl", "start", "--no-block", "c3vp-update.service", timeout=15)
+        if code != 0:
+            raise HTTPException(500, "Lancement impossible : " + out.strip()[-200:])
+        return {"ok": True}
+
+    @app.post("/api/update/apply")
+    async def update_apply(request: Request):
+        d = await body(request)
+        source = d.get("source") or "github"
+        if source != "github":
+            names = {a["path"] for a in usb_archives()}
+            if source not in names:
+                raise HTTPException(400, "Archive introuvable sur la clé")
+            source = str(engine.root / source)
+        return await launch_updater({"action": "install", "source": source})
+
+    @app.post("/api/update/rollback")
+    async def update_rollback():
+        return await launch_updater({"action": "rollback"})
+
+    @app.post("/api/system/{action}")
+    async def power(action: str):
+        if action not in ("reboot", "poweroff"):
+            raise HTTPException(404, "Action inconnue")
+        asyncio.create_task(system.power(action))
+        return {"ok": True}
+
+    @app.exception_handler(HTTPException)
+    async def http_error(_request: Request, exc: HTTPException):
+        return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
+
+    # ---------- interface ----------
+    @app.get("/")
+    async def index():
+        return FileResponse(STATIC_DIR / "index.html", headers={"Cache-Control": "no-cache"})
+
+    app.mount("/", StaticFiles(directory=STATIC_DIR), name="static")
+    app.state.do_scan = do_scan
+    return app

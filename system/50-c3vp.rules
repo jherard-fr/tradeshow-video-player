@@ -1,0 +1,23 @@
+// Tradeshow Video Player : droits limités de l'utilisateur c3vp
+polkit.addRule(function (action, subject) {
+  if (subject.user !== "c3vp") return polkit.Result.NOT_HANDLED;
+
+  // Lancer l'installation d'une mise à jour (et rien d'autre côté systemd)
+  if (action.id === "org.freedesktop.systemd1.manage-units") {
+    if (action.lookup("unit") === "c3vp-update.service" && action.lookup("verb") === "start") {
+      return polkit.Result.YES;
+    }
+    return polkit.Result.NOT_HANDLED;
+  }
+  // Redémarrer / éteindre depuis l'interface
+  if (action.id === "org.freedesktop.login1.reboot" || action.id === "org.freedesktop.login1.power-off" ||
+      action.id === "org.freedesktop.login1.reboot-multiple-sessions" ||
+      action.id === "org.freedesktop.login1.power-off-multiple-sessions") {
+    return polkit.Result.YES;
+  }
+  // Modifier le hotspot Wi-Fi
+  if (action.id.indexOf("org.freedesktop.NetworkManager.") === 0) {
+    return polkit.Result.YES;
+  }
+  return polkit.Result.NOT_HANDLED;
+});

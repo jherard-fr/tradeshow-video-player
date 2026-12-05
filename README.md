@@ -1,0 +1,308 @@
+# Tradeshow Video Player
+
+*[Version française](README.fr.md)*
+
+A self-contained video player for trade shows, shop windows, receptions and exhibitions: a Raspberry Pi plugged into a TV over HDMI, driven by a remote, set up from a phone. No cloud, no account, no subscription, and **nothing on screen but your content**.
+
+Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player.crystal-trois.com](https://video-player.crystal-trois.com)
+
+## Features
+
+- A **stand-alone video** starts at power-up and loops forever, with a fade to black between repeats.
+- Each **remote button** can launch a video. When it ends, the last frame is held briefly, then the player fades back to the stand-alone loop.
+- A button can show a **picture from the USB key while it is held**.
+- Pause, back to loop, volume and mute from the remote.
+- Adjustable fade duration and end hold; mute globally or per video.
+- Web administration (English and French) over the player's own **Wi-Fi hotspot**, with captive portal.
+- **Updates from GitHub**: the interface announces a new version, shows what it contains and installs it, with self-test, health check and **automatic rollback**.
+- At power-up, and whenever there is no stand-alone video or USB key, the screen shows the logo, a QR code and the **player's IP address**; at power-up a 15 second countdown precedes the video.
+- Optional **administration password**, created in the web interface.
+
+## Contents
+
+1. [Hardware](#hardware)
+2. [Compatible Raspberry Pi models](#compatible-raspberry-pi-models)
+3. [Remote control](#remote-control)
+4. [Installation](#installation)
+5. [User guide](#user-guide)
+6. [Video and picture formats](#video-and-picture-formats)
+7. [Updates](#updates)
+8. [Security](#security)
+9. [Troubleshooting](#troubleshooting)
+10. [How it works](#how-it-works)
+11. [Development](#development)
+12. [Licence](#licence)
+
+## Hardware
+
+| Item | Recommendation |
+|---|---|
+| Board | Raspberry Pi 3B+ (see below) |
+| Power supply | Official 5.1 V 2.5 A for a Pi 3B+. A weak supply causes stutter. |
+| microSD card | 16 GB or more, class A1 |
+| USB key | FAT32, exFAT or NTFS. Mounted read-only: nothing is ever written to it. |
+| TV or screen | HDMI input (sound goes through HDMI) |
+| Remote | Bluetooth HID (see below) |
+| Ethernet cable | For installation and online updates (the Wi-Fi is used by the hotspot) |
+
+## Compatible Raspberry Pi models
+
+The installation image is Raspberry Pi OS Lite **64-bit**. Only the 3B+ has been tested on real hardware; the other lines are expectations.
+
+| Model | Status | Notes |
+|---|---|---|
+| **3B+** | **Tested, recommended** | H.264 up to 1080p30, hardware decoded |
+| 3B | Expected to work, untested | Same video hardware, slightly slower |
+| 3A+ | Expected to work, untested | 512 MB RAM, no Ethernet port (USB adapter needed) |
+| Zero 2 W | Likely, untested | 512 MB RAM, mini HDMI, no Ethernet port |
+| 4B, 400, CM4 | Good candidate, untested | Sound output is picked automatically for the connected HDMI port. HEVC hardware decoding is not used. |
+| 5 | Uncertain | No hardware H.264 decoder; video settings will probably need adjusting |
+| 1, 2, Zero, Zero W | Not supported | Too old or too weak |
+
+If you try another model, please open an issue with the result.
+
+## Remote control
+
+### Tested model: BOXPUT BPR1S Plus, over Bluetooth
+
+Tested on a Pi 3B+ with the player's Wi-Fi active: **over Bluetooth every press gets through**. With its 2.4 GHz USB receiver, about half of the signals were lost: do not plug the receiver in.
+
+Pairing: receiver unplugged, hold **OK + Back** until the light blinks, then in the interface open *Settings > Bluetooth remote*, search and pick `BOXPUT | BPR1S`.
+
+After a power cut, **the first press only wakes the remote up**; the next one acts. Press a harmless key before starting a demonstration.
+
+### Choosing another remote
+
+Anything Linux sees as a keyboard can work: each button is learned from the interface, so brand and key codes do not matter. Look for:
+
+| Criterion | Why |
+|---|---|
+| **Bluetooth HID** (classic or Low Energy) | The protocol resends lost signals. 2.4 GHz USB receivers vary a lot in quality. |
+| Sold as compatible with **Linux** or **Android TV** | Same HID protocol |
+| Sends **press and release** events | Needed for "show the picture while held". Otherwise use the "press to show, press to hide" setting. |
+| Enough **distinct buttons** | One per video or picture, plus pause and back |
+| **Arrows with a centre OK button** | The centre button pauses without any setup |
+| **Erase / backspace** key | Restarts the loop without any setup |
+| **Volume up, down and mute** | Work without any setup |
+| **Not infrared only** | An infrared remote needs an extra receiver |
+
+A 2.4 GHz remote with a USB receiver, or the TV's own remote through HDMI-CEC (if the TV forwards the keys), may also work.
+
+To check a model on the Pi: `sudo apt install evtest && sudo evtest`, pick the remote and press the buttons. Each key should print `value 1` when pressed and `value 0` when released.
+
+## Installation
+
+### What you need
+
+A Raspberry Pi, a microSD card, a computer with an SD reader, an Ethernet cable to your router, a TV with HDMI, a USB key with your videos, a remote.
+
+### Option A: self-installing SD card (no screen, no keyboard)
+
+Prepared from a computer with Python 3 and Git (the commands below were used on Windows).
+
+1. Get the code:
+   `git clone https://github.com/jherard-fr/tradeshow-video-player.git`
+   then `cd tradeshow-video-player`.
+2. Create an SSH key for maintenance if you do not have one: `ssh-keygen -t ed25519 -f $HOME/.ssh/c3vp_pi`
+3. Generate the files: `python tools/prepare_sd.py files card --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.3.0`
+4. Write **Raspberry Pi OS Lite (64-bit)** with the Raspberry Pi Imager command line (as administrator on Windows):
+   `rpi-imager-cli.cmd --cloudinit-userdata card\user-data --cloudinit-networkconfig card\network-config image.img.xz \\.\PhysicalDriveN`
+   Check the drive number carefully: the whole drive is erased.
+5. Copy the `card\c3vp` folder to the root of the `bootfs` partition.
+6. Put the card in the Pi, plug in Ethernet, TV and power. Wait 15 to 30 minutes: the Pi reboots by itself and the `Crystal-Trois-Player` Wi-Fi appears.
+
+The Wi-Fi password is written to `acces-carte.local.txt` in the project folder (ignored by Git). If something goes wrong, put the card back in the computer and read `c3vp/install.log` on `bootfs`.
+
+### Option B: manual installation
+
+1. With Raspberry Pi Imager, write **Raspberry Pi OS Lite (64-bit)**. In the advanced settings choose a host name (for example `crystal-player`), enable SSH, create a user, and set the Wi-Fi country.
+2. Boot the Pi with an Ethernet cable and connect over SSH.
+3. Install:
+
+```bash
+sudo apt update && sudo apt install -y git dnsmasq-base
+git clone https://github.com/jherard-fr/tradeshow-video-player.git
+cd tradeshow-video-player
+sudo bash system/install.sh --ssid "Crystal-Trois-Player" --password "choose-a-password"
+sudo reboot
+```
+
+Without `--password` one is generated and printed at the end: write it down. `--band a` selects 5 GHz (untested).
+
+The script installs mpv, ffmpeg and the Python libraries from Debian packages, creates the `c3vp` system user and services, mounts USB keys automatically, sets up the hotspot with captive portal and silences the boot screen.
+
+### First setup
+
+On first boot the TV shows the logo screen with the **player's IP address** in the bottom right corner.
+
+1. Connect your phone to the player's Wi-Fi. The interface opens by itself; otherwise browse to **http://10.42.0.1**. On Android, turn mobile data off if the page does not open.
+2. Plug in the USB key and open the **USB key** tab: files appear with a thumbnail and a compatibility badge.
+3. Pick the **stand-alone video**.
+4. Pair the remote (**Settings > Bluetooth remote**).
+5. On each video or picture, **assign a button** and press the button on the remote.
+6. Adjust fade, end hold and volume in **Settings**.
+7. Change the Wi-Fi name or password in **Settings** if you wish.
+8. Create an **administration password** (**Settings > Administration password**): there is none by default.
+
+## User guide
+
+### On the TV
+
+| Situation | Behaviour |
+|---|---|
+| Power-up | Logo, QR code and IP address for 15 seconds with a countdown, then fade into the stand-alone video, looping forever. Any remote button cuts the countdown short. |
+| End of the stand-alone video | Fade to black, back to the start, fade in |
+| Video button | Fade to black, video, hold on the last frame, fade back to the loop |
+| Another video button during playback | Fade, new video |
+| Same button during its video | Restarts it (can be disabled) |
+| Pause button, or centre OK | Pause and resume |
+| Back-to-loop button, or erase | Back to the start of the stand-alone video |
+| Picture button | Full screen picture while held; the video underneath pauses (adjustable). The player's IP address shows discreetly in the bottom right corner. |
+| Volume up, down, mute | Steps of 5 %, hold to repeat; the level is remembered, mute is temporary |
+| USB key removed | Logo screen, then playback resumes when the key returns |
+
+An assignment you make always takes priority over the built-in behaviour of a key. A button already assigned cannot be assigned twice: remove the existing assignment first.
+
+### Tip: use a picture button to show a QR code
+
+The picture function is ideal for a **QR code** (website, brochure, contact form, appointment booking). Put the QR code picture on the USB key, assign it to a button, then **hold the button** while visitors scan it: the video pauses underneath and resumes when you let go. For a longer display, choose *Settings > Pictures > Press to show, press to hide*. Prefer a large code on a plain background, with a margin around it, and test it with a phone from where visitors will stand.
+
+### Finding the player's IP address
+
+You need it to administer the player over the wired network. It appears in the bottom right corner of the screen:
+
+- on the logo screen, at **first boot** and during the 15 seconds after every power-up;
+- whenever you **press a picture button**.
+
+### In the web interface
+
+| Tab | Use |
+|---|---|
+| **Live** | What is playing, pause, back to loop, **virtual remote**, current stand-alone video |
+| **Buttons** | Assignments: label, mute, remove; add pause and back buttons |
+| **USB key** | Re-read the key (new files are highlighted), choose the stand-alone video, assign buttons |
+| **Settings** | Fade, end hold, volume, picture mode, Bluetooth, Wi-Fi, administration password, updates, advanced settings and diagnostics, restart and shutdown |
+| **About** | About the project |
+
+Assignments are stored by file path: a new key with the same folder layout keeps them. A missing file is shown in red.
+
+### Reaching the interface
+
+- Over the player's Wi-Fi: **http://10.42.0.1**
+- Over Ethernet: `http://` followed by the IP address shown on the TV (see above).
+
+### Maintenance over SSH
+
+`ssh -i $HOME/.ssh/c3vp_pi crystal@<address>` for a self-installed card, or your own user for a manual installation.
+
+## Video and picture formats
+
+### Recommended (Raspberry Pi 3B+)
+
+| Property | Recommended value |
+|---|---|
+| Codec | **H.264 (AVC)**, 8 bit, High profile, level 4.1 |
+| Resolution | **1920 x 1080** maximum, in both dimensions |
+| Frame rate | **30 fps** maximum |
+| Pixel format | yuv420p |
+| Audio | AAC |
+| Container | MP4 |
+
+### Supported
+
+- **Containers**: `.mp4 .m4v .mkv .mov .avi .webm .ts .m2ts .mts .mpg .mpeg .wmv .flv .ogv .3gp`
+- **Codecs**: anything ffmpeg decodes, but only H.264 is hardware accelerated here. HEVC (H.265), VP9, AV1 or 10 bit H.264 are decoded by the processor and will stutter in high definition. No 4K.
+- **Pictures**: `.jpg .jpeg .png .webp .bmp .gif .tif .tiff` (shown still)
+
+The interface labels each file **Smooth**, **To be tested** or **Risky**.
+
+### Converting
+
+[HandBrake](https://handbrake.fr): preset *General > Fast 1080p30*. Or with ffmpeg:
+
+```bash
+ffmpeg -i source.mov -c:v libx264 -preset slow -crf 20 -profile:v high -level 4.1 \
+  -pix_fmt yuv420p -vf "scale=w=1920:h=1080:force_original_aspect_ratio=decrease:force_divisible_by=2" \
+  -c:a aac -b:a 160k -movflags +faststart output.mp4
+```
+
+Add `-r 30` (or `-r 25`) for a 50 or 60 fps source.
+
+## Updates
+
+Plug an Ethernet cable into the player. It looks for a new release by itself (shortly after start-up, then every few hours); the interface then shows a banner. Open it to read **what the update contains**, and press **Install**. *Settings > Updates > Check* looks immediately.
+
+The new version is downloaded, self-tested, switched in and health checked. **If any step fails, the running version is kept or restored.** The three latest versions stay on the card, and a button rolls back manually.
+
+Without Internet: put the `.tar.gz` archive of a release at the root of the USB key; an install button appears.
+
+If you follow a private fork, paste a read-only GitHub token (*Contents: Read-only* on that repository) in *Settings > Updates*.
+
+### Publishing a release (maintainers)
+
+1. Raise `__version__` in `c3vp/__init__.py` (`X.Y.Z`).
+2. Commit, push, wait for the tests.
+3. `gh release create vX.Y.Z --title "vX.Y.Z" --notes "What changes"` - these notes are what users read before updating.
+
+A fork updates from its own repository by changing `REPO` in `c3vp/updater.py`.
+
+## Security
+
+- **There is no password by default.** Anyone connected to the player's Wi-Fi, or to the wired network it is plugged into, can then use the interface, including installing updates and shutting the player down. As the IP address is displayed on the TV, **create a password** in *Settings > Administration password* (6 characters minimum).
+- Only a salted hash is stored. The interface uses plain HTTP: do not reuse a sensitive password, and keep the Wi-Fi password private.
+- Forgotten password: connect over SSH, run `sudo rm /var/lib/c3vp/auth.json`, then reload the page. The remote keeps working without any password.
+- Updates install code that runs with administrator rights. Only follow a repository you trust.
+- The player runs as an unprivileged user; the USB key is mounted read-only.
+
+## Troubleshooting
+
+| Symptom | What to try |
+|---|---|
+| Black screen or mpv not starting | *Settings > Advanced settings and diagnostics* shows the last error. After three failures the player falls back to automatic decoding. |
+| Stutter | Check the file's badge and convert it; check the power supply |
+| No sound | TV volume, mute setting, *Advanced settings > Audio output* |
+| Remote ignored | Press once to wake it; pair it again; with a 2.4 GHz receiver try Bluetooth instead |
+| Hardware report | `sudo bash /opt/c3vp/current/system/diag.sh` |
+
+Not yet validated on hardware: hard power cuts, long remote sleep, 5 GHz hotspot, captive portal on every phone, USB key removed during playback and reinserted.
+
+## How it works
+
+```
+c3vp/
+  __main__.py   start-up: engine, remote, USB watcher, web server
+  engine.py     state machine: loop, launched video, end hold, fades, pictures
+  player.py     mpv driven over JSON IPC (separate process, restarted if it crashes)
+  remote.py     remotes through evdev, hot plug
+  media.py      USB key, ffprobe, thumbnails, full screen pictures
+  web.py        REST API, live events (SSE), captive portal
+  system.py     Bluetooth, hotspot, power
+  updater.py    updates, version rotation, rollback
+  auth.py       optional administration password
+  config.py     settings, atomic storage (safe against power cuts)
+  static/       interface (plain HTML, CSS, JS), fonts and logo
+system/         installation, systemd services, udev, polkit, diagnostics
+tools/          SD card preparation, idle screen generator
+tests/
+```
+
+Built on [mpv](https://mpv.io) (zero-copy V4L2 decoding, DRM output without a desktop), python-evdev, BlueZ, NetworkManager, FastAPI, ffmpeg, Pillow and systemd. The source code and comments are written in French; internal names use the `c3vp` prefix.
+
+Related projects: [pi_video_looper](https://learn.adafruit.com/raspberry-pi-video-looper-2), Kodi, Anthias. This player focuses on "one remote button, one video, then back to the loop", with fades and phone setup.
+
+## Development
+
+On Windows, macOS or Linux, with a simulated player (no video shown, each one "lasts" 8 seconds):
+
+```bash
+pip install -r requirements-dev.txt
+mkdir dev-media   # copy a few videos and pictures into it
+python -m c3vp    # interface on http://localhost:8080
+python -m unittest discover tests
+```
+
+Environment variables: `C3VP_MEDIA`, `C3VP_DATA`, `C3VP_PORT`, `C3VP_PLAYER=fake|mpv`. The idle screen is rebuilt with `pip install pillow numpy segno && python tools/make_idle_screen.py`.
+
+## Licence
+
+Code under the [Apache License 2.0](LICENSE). The Crystal Trois name and logo are trademarks and are not covered (see [NOTICE](NOTICE)). Bundled fonts: [SIL Open Font License 1.1](c3vp/static/fonts/OFL.txt).

@@ -1,0 +1,6 @@
+Polices servies localement (le hotspot n'a pas d'accès à Internet), sous licence
+SIL Open Font License 1.1 : https://openfontlicense.org
+- Fraunces (Undercase Type)
+- Instrument Sans (Instrument)
+- JetBrains Mono (JetBrains)
+Fichiers issus des paquets @fontsource-variable.

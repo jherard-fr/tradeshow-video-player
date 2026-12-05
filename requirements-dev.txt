@@ -1,0 +1,7 @@
+# Développement local (sous Windows/macOS/Linux, lecteur simulé).
+# Sur le Raspberry Pi, les dépendances viennent des paquets Debian (voir system/setup-system.sh).
+fastapi>=0.92
+uvicorn>=0.17
+pillow>=9
+httpx  # tests de l'API
+numpy  # uniquement pour tools/make_idle_screen.py
