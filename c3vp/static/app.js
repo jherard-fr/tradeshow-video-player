@@ -179,10 +179,12 @@ function renderGauges(h) {
   $("#tempGauge").hidden = !temp;
   if (cpu) { $("#cpuValue").textContent = h.cpu + " %"; $("#cpuBar").style.width = h.cpu + "%"; }
   if (temp) {
+    const warm = h.warm || 70;
+    $("#tempGauge .scale").style.setProperty("--warm", ((warm - 30) / 60 * 100) + "%");
     $("#tempValue").textContent = h.temp + " °C";
     $("#tempMark").style.left = Math.min(100, Math.max(0, (h.temp - 30) / 60 * 100)) + "%";
     $("#tempText").textContent = h.temp >= 80 ? t("Trop chaud : le Pi ralentit fortement, aérez le boîtier.")
-      : h.temp >= 70 ? t("Chaud : un dissipateur ou un ventilateur serait utile.") : t("Tout va bien.");
+      : h.temp >= warm ? t("Chaud : le Pi peut ralentir un peu. Sans danger ; un dissipateur ou un ventilateur aiderait.") : t("Tout va bien.");
   }
 }
 

@@ -324,7 +324,7 @@ PROGRESS_ROWS = 5
 PAPER, MIST, GREEN = (236, 239, 234), (170, 182, 175), (23, 176, 118)
 AMBER, RED, TRACK, INK = (226, 164, 55), (222, 86, 72), (44, 62, 54), (11, 16, 14)
 TEMP_SCALE = (30, 90)           # degrés affichés sur la jauge
-TEMP_WARM, TEMP_HOT = 70, 80    # à 80 degrés le Pi se bride fortement
+TEMP_WARM, TEMP_HOT = 70, 80    # seuil orange par défaut ; à 80 le Pi se bride fortement
 REASONS = {"space": "Not enough space on the SD card", "stalled": "Conversion stopped progressing",
            "incomplete": "The rotated copy is incomplete", "unreadable": "The file cannot be read",
            "failed": "Conversion failed"}
@@ -369,8 +369,8 @@ class _Panel:
                       self.width, self.height, self.turn, out)
 
 
-def temperature_colour(temp: int):
-    return RED if temp >= TEMP_HOT else AMBER if temp >= TEMP_WARM else GREEN
+def temperature_colour(temp: int, warm: int = TEMP_WARM):
+    return RED if temp >= TEMP_HOT else AMBER if temp >= warm else GREEN
 
 
 def _single(out_dir: Path, prefix: str, key: str) -> Path:
@@ -413,10 +413,11 @@ def progress_patch(state: dict, width: int, height: int, out_dir: Path, turn: in
     first = max(0, min(current - 1, len(items) - PROGRESS_ROWS))
     shown = items[first:first + PROGRESS_ROWS]
     cpu, temp = (health or {}).get("cpu"), (health or {}).get("temp")
+    warm = (health or {}).get("warm") or TEMP_WARM
     gauges = [g for g in (("cpu", cpu), ("temp", temp)) if g[1] is not None]
     more = len(items) - len(shown)
     out = _single(out_dir, "progress",
-                  f"{shown}|{state['total']}|{len(items)}|{gauges}|{width}x{height}|{turn}")
+                  f"{shown}|{state['total']}|{len(items)}|{gauges}|{warm}|{width}x{height}|{turn}")
     im, draw = panel.new(190 + 82 * len(shown) + (44 if more else 0) + (62 * len(gauges) + 14 if gauges else 0))
     w = im.width
 
@@ -455,11 +456,11 @@ def progress_patch(state: dict, width: int, height: int, out_dir: Path, turn: in
         else:                                       # échelle graduée vert, orange, rouge
             low, high = TEMP_SCALE
             at = lambda t: x + length * (min(high, max(low, t)) - low) // (high - low)
-            for start, end, colour in ((low, TEMP_WARM, GREEN), (TEMP_WARM, TEMP_HOT, AMBER),
+            for start, end, colour in ((low, warm, GREEN), (warm, TEMP_HOT, AMBER),
                                        (TEMP_HOT, high, RED)):
                 draw.rectangle((at(start), y + px(14), at(end), y + px(20)), fill=colour)
             draw.rectangle((at(value) - px(5), y + px(3), at(value) + px(5), y + px(31)),
-                           fill=temperature_colour(value), outline=PAPER)
+                           fill=temperature_colour(value, warm), outline=PAPER)
         y += px(62)
     return panel.place(im, out)
 

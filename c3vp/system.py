@@ -189,13 +189,25 @@ async def audio_devices() -> list[dict]:
 
 THERMAL = Path("/sys/class/thermal/thermal_zone0/temp")
 CPU_STAT = Path("/proc/stat")
+MODEL = Path("/proc/device-tree/model")
+
+
+def warm_threshold(model: Path = MODEL) -> int:
+    """Température à partir de laquelle le Pi commence à ralentir : 60 degrés
+    sur les 3B+ et 3A+ (limite douce du processeur), davantage ailleurs."""
+    try:
+        name = model.read_text(errors="replace")
+    except OSError:
+        return 70
+    return 60 if "3 Model B Plus" in name or "3 Model A Plus" in name else 70
 
 
 class Health:
     """Charge du processeur (depuis la mesure précédente) et température."""
 
-    def __init__(self, stat: Path = CPU_STAT, thermal: Path = THERMAL):
+    def __init__(self, stat: Path = CPU_STAT, thermal: Path = THERMAL, model: Path = MODEL):
         self.stat, self.thermal = stat, thermal
+        self.warm = warm_threshold(model)
         self._last: tuple[int, int] | None = None
 
     def sample(self) -> dict:
@@ -214,4 +226,4 @@ class Health:
             temp = round(int(self.thermal.read_text()) / 1000)
         except (OSError, ValueError):
             pass
-        return {"cpu": cpu, "temp": temp}
+        return {"cpu": cpu, "temp": temp, "warm": self.warm}

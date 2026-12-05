@@ -316,7 +316,7 @@ body.is-locked{overflow:hidden}
 .gauges{display:grid;gap:12px;padding-top:6px;border-top:1px solid var(--line)}
 .gauge{display:grid;gap:6px}
 .gauges[hidden],.gauge[hidden]{display:none}
-.scale{position:relative;height:8px;margin:4px 0;border-radius:4px;background:linear-gradient(90deg,#17b076 0 66.6%,#e2a437 66.6% 83.3%,#de5648 83.3%)}
+.scale{position:relative;height:8px;margin:4px 0;border-radius:4px;background:linear-gradient(90deg,#17b076 0 var(--warm,66.6%),#e2a437 var(--warm,66.6%) 83.3%,#de5648 83.3%)}
 .scale b{position:absolute;top:-5px;width:6px;height:18px;margin-left:-3px;border-radius:3px;background:var(--quartz);box-shadow:0 0 0 2px rgba(5,8,7,.8);transition:left .6s}
 .lock--report{z-index:70}
 .lock--report h2{color:#f09a8f}

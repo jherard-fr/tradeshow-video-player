@@ -94,10 +94,15 @@ class ScreenTest(unittest.TestCase):
         stat, thermal = self.dir / "stat", self.dir / "temp"
         thermal.write_text("59100\n")
         stat.write_text("cpu  100 0 100 800 0 0 0 0\n")
-        health = system.Health(stat, thermal)
-        self.assertEqual(health.sample(), {"cpu": None, "temp": 59})
+        model = self.dir / "model"
+        model.write_text("Raspberry Pi 3 Model B Plus Rev 1.3")
+        self.assertEqual(system.warm_threshold(self.dir / "absent"), 70)
+        health = system.Health(stat, thermal, model)
+        self.assertEqual(health.sample(), {"cpu": None, "temp": 59, "warm": 60})
         stat.write_text("cpu  400 0 200 900 0 0 0 0\n")
-        self.assertEqual(health.sample(), {"cpu": 80, "temp": 59})
+        self.assertEqual(health.sample(), {"cpu": 80, "temp": 59, "warm": 60})
+        self.assertEqual(media.temperature_colour(61, 60), media.AMBER)
+        self.assertEqual(media.temperature_colour(61), media.GREEN)
 
     def test_gauges_and_report_fit_the_screen(self):
         items = [{"path": f"v{n}.mp4", "state": "waiting", "percent": 0} for n in range(9)]

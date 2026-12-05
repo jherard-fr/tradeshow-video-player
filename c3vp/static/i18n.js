@@ -247,7 +247,6 @@ const I18N = /*JSON*/{
   "Processeur": "Processor",
   "Température": "Temperature",
   "Trop chaud : le Pi ralentit fortement, aérez le boîtier.": "Too hot: the Pi is slowing down a lot, give the case some air.",
-  "Chaud : un dissipateur ou un ventilateur serait utile.": "Hot: a heatsink or a fan would help.",
   "Tout va bien.": "All is well.",
   "Problème pendant la préparation": "Problem while preparing",
   "Pour réessayer, repassez en paysage puis en portrait.": "To try again, switch to landscape and back to portrait.",
@@ -258,7 +257,8 @@ const I18N = /*JSON*/{
   "Fichier illisible": "Unreadable file",
   "La conversion a échoué": "The conversion failed",
   "Le lecteur est indisponible jusqu'à la fin. Ne retirez pas la clé USB. Vous pouvez fermer cette page : le travail continue.": "The player is unavailable until this is done. Do not unplug the USB key. You can close this page: the work goes on.",
-  "Les copies sont rangées sur la clé USB, dans le dossier caché .c3vp-portrait. Vos fichiers ne sont jamais modifiés.": "The copies are stored on the USB key, in the hidden .c3vp-portrait folder. Your files are never modified."
+  "Les copies sont rangées sur la clé USB, dans le dossier caché .c3vp-portrait. Vos fichiers ne sont jamais modifiés.": "The copies are stored on the USB key, in the hidden .c3vp-portrait folder. Your files are never modified.",
+  "Chaud : le Pi peut ralentir un peu. Sans danger ; un dissipateur ou un ventilateur aiderait.": "Hot: the Pi may slow down a little. Harmless; a heatsink or a fan would help."
  },
  "server": {
   "JSON invalide": "Invalid JSON",
