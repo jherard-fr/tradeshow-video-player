@@ -100,6 +100,21 @@ async def lan_address() -> str | None:
     return pick_address(out) if code == 0 else None
 
 
+async def hotspot_credentials() -> dict | None:
+    """Nom et mot de passe actuels du Wi-Fi du lecteur, pour l'écran de
+    réglage."""
+    if not IS_LINUX:
+        return None
+    values = []
+    for extra, field in (((), "802-11-wireless.ssid"), (("-s",), "802-11-wireless-security.psk")):
+        code, out = await run("nmcli", "-e", "no", *extra, "-g", field,
+                              "connection", "show", HOTSPOT_CON, timeout=8)
+        if code != 0 or not out.strip():
+            return None
+        values.append(out.strip("\r\n"))
+    return {"ssid": values[0], "password": values[1]}
+
+
 async def wifi_client() -> bool:
     """Un appareil est-il connecté au Wi-Fi du lecteur ?"""
     code, out = await run("iw", "dev", "wlan0", "station", "dump", timeout=3)

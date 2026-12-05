@@ -298,6 +298,7 @@ class BootSplashTest(unittest.IsolatedAsyncioTestCase):
 
         for p in (mock.patch.object(eng.system, "lan_address", address),
                   mock.patch.object(eng.system, "wifi_client", mock.AsyncMock(return_value=False)),
+                  mock.patch.object(eng.system, "hotspot_credentials", mock.AsyncMock(return_value=None)),
                   mock.patch.object(eng, "STAMP_DIR", base / "stamped")):
             p.start()
             self.addCleanup(p.stop)
@@ -379,6 +380,7 @@ class IdleAddressTest(unittest.IsolatedAsyncioTestCase):
         with tempfile.TemporaryDirectory() as tmp, \
                 mock.patch.object(engine_module.system, "lan_address", fake_address), \
                 mock.patch.object(engine_module.system, "wifi_client", mock.AsyncMock(return_value=False)), \
+                mock.patch.object(engine_module.system, "hotspot_credentials", mock.AsyncMock(return_value=None)), \
                 mock.patch.object(engine_module, "STAMP_DIR", Path(tmp) / "stamped"):
             root = Path(tmp) / "usb"
             root.mkdir()

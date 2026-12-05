@@ -52,7 +52,7 @@ def layout(setup: bool, card: dict | None, wifi_client: bool, address: str | Non
                        ("text", "or enter the info manually:", 30, 730, MIST),
                        ("text", f"Wi-Fi: {card['ssid']}", 42, 785, PAPER),
                        ("text", f"Password: {card['password']}", 42, 845, PAPER),
-                       ("text", "You can also plug in a network cable.", 32, 950, MIST)]
+                       ("text", "You can also plug in an Ethernet cable.", 32, 950, MIST)]
     if address:
         first, second = access_lines(address)
         return LOGO_SCREEN, [("text", first, 33, 925, PAPER), ("text", second, 33, 971, PAPER)]

@@ -1,10 +1,9 @@
-"""Fiche Wi-Fi affichée sur la TV d'un lecteur installé depuis l'image prête à
-l'emploi : nom du réseau, mot de passe propre à ce lecteur et QR code de
-connexion.
+"""Fiche Wi-Fi gardée sur la carte : écrite au premier démarrage d'un lecteur
+installé depuis l'image, ou après une remise à zéro de l'accès.
 
-Le fichier n'est écrit qu'au premier démarrage (ou après une remise à zéro de
-l'accès). Il est supprimé dès qu'une vidéo stand alone est choisie : le mot de
-passe ne revient pas à l'écran, même si la vidéo est retirée ensuite."""
+Le mot de passe n'est montré à l'écran que pendant le réglage (aucune vidéo
+stand alone choisie) ; après une remise à zéro, une fois au démarrage même si
+une vidéo est réglée. La fiche est supprimée dès qu'une vidéo est choisie."""
 from __future__ import annotations
 
 import json

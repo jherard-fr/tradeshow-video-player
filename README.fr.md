@@ -105,7 +105,7 @@ Aucune ligne de commande, aucune clé SSH, aucun réseau nécessaire.
 3. Mettre la carte dans le Pi, brancher la TV et l'alimentation. Le premier démarrage prend quelques minutes et le Pi peut redémarrer seul.
 4. La TV affiche le logo, le **nom du Wi-Fi du lecteur, son mot de passe et deux QR codes**. Avec le téléphone, scanner **1. Wi-Fi** pour rejoindre le réseau, puis **2. Interface** pour ouvrir l'administration (ou aller à **http://10.42.0.1**).
 
-Chaque lecteur crée son propre mot de passe au premier démarrage. **Il disparaît de l'écran dès que vous choisissez une vidéo stand alone** : notez-le, ou changez-le dans *Réglages > Wi-Fi du lecteur*.
+Chaque lecteur crée son propre mot de passe au premier démarrage. **Il disparaît de l'écran dès que vous choisissez une vidéo stand alone**, et ne revient que si vous retirez cette vidéo pour régler de nouveau le lecteur. Il se change dans *Réglages > Wi-Fi du lecteur*.
 
 Le pays du Wi-Fi est la France. Pour un autre pays, avant le premier démarrage, créer sur la partition `bootfs` de la carte un fichier `wifi-country.txt` contenant les deux lettres du pays (par exemple `BE`).
 
@@ -178,7 +178,7 @@ Une affectation que vous faites reste toujours prioritaire sur l'effet d'origine
 
 ### Ce que la TV indique pendant le réglage
 
-Tant qu'aucune vidéo stand alone n'est choisie, l'écran au logo suit ce qui se passe : il explique d'abord comment rejoindre le lecteur (QR code du Wi-Fi, ou câble réseau), puis, **dès qu'il voit un téléphone sur son Wi-Fi ou un câble réseau**, affiche le QR code et l'adresse de la page de réglage qui conviennent. Pendant l'appairage d'une télécommande, un bandeau en bas de l'écran montre chaque étape.
+Tant qu'aucune vidéo stand alone n'est choisie, l'écran au logo suit ce qui se passe : sans câble, il montre le QR code du Wi-Fi avec le nom du réseau et le mot de passe, et rappelle qu'on peut aussi brancher un câble Ethernet ; puis, **dès qu'il voit un téléphone sur son Wi-Fi ou un câble réseau**, affiche le QR code et l'adresse de la page de réglage qui conviennent. Pendant l'appairage d'une télécommande, un bandeau en bas de l'écran montre chaque étape.
 
 ### Astuce : un bouton image pour montrer un QR code
 

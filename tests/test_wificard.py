@@ -27,6 +27,8 @@ class WifiCardTest(unittest.IsolatedAsyncioTestCase):
 
         for p in (mock.patch.object(engine_module.system, "lan_address", no_address),
                   mock.patch.object(engine_module.system, "wifi_client", no_phone),
+                  mock.patch.object(engine_module.system, "hotspot_credentials",
+                                    mock.AsyncMock(return_value=None)),
                   mock.patch.object(engine_module, "STAMP_DIR", base / "stamped")):
             p.start()
             self.addCleanup(p.stop)
@@ -52,6 +54,14 @@ class WifiCardTest(unittest.IsolatedAsyncioTestCase):
         self.store.set_standalone(None)
         self.assertEqual(await self.engine._idle_screen(), LOGO_SCREEN)
         self.assertFalse(self.engine.card.path.exists())
+
+    async def test_password_on_screen_during_setup_only(self):
+        engine_module.system.hotspot_credentials.return_value = {"ssid": "Lecteur", "password": "abcdefgh23"}
+        self.assertNotEqual(await self.engine._idle_screen(), LOGO_SCREEN)
+        self.assertEqual(self.engine._idle_key[1]["ssid"], "Lecteur")
+        self.store.set_standalone("boucle.mp4")      # lecteur réglé : plus de mot de passe
+        self.assertEqual(await self.engine._idle_screen(), LOGO_SCREEN)
+        self.assertIsNone(self.engine._idle_key[1])
 
     async def test_after_a_reset_the_card_shows_once_despite_a_standalone(self):
         self.store.set_standalone("boucle.mp4")

@@ -30,6 +30,7 @@ VOLUME_REPEAT_S = 0.15      # cadence quand la touche reste enfoncée
 VOLUME_SAVE_S = 2.0         # écriture différée : épargne la carte SD
 ADDRESS_CHECK_S = 3.0       # écran logo : suivi des connexions
 WIFI_HOLD_S = 30.0          # un téléphone en veille disparaît par moments
+CREDENTIALS_S = 15.0        # relecture du nom et du mot de passe du Wi-Fi
 BANNER_END_S = 7.0          # durée du dernier message d'appairage
 SPLASH_ADDRESS_S = 3        # au démarrage, le réseau n'est pas toujours prêt
 OVERLAY_DIR = DATA_DIR / "overlays"
@@ -57,6 +58,7 @@ class Engine:
         self._idle_address: str | None = None   # adresse écrite sur l'écran logo
         self._idle_key: tuple | None = None      # situation montrée par cet écran
         self._wifi_seen = float("-inf")
+        self._credentials: tuple[float, dict | None] = (float("-inf"), None)
         self.pairing: dict | None = None         # appairage Bluetooth en cours
         self._banner_task: asyncio.Task | None = None
         self._address_task: asyncio.Task | None = None
@@ -236,12 +238,24 @@ class Engine:
             address = await system.lan_address()
             if setup:
                 now = time.monotonic()
+                card = card or await self._hotspot_credentials()
                 if await system.wifi_client():
                     self._wifi_seen = now
                 wifi = now - self._wifi_seen < WIFI_HOLD_S
         except Exception as e:      # confort : le logo s'affiche quoi qu'il arrive
             log.warning("état des connexions inconnu : %s", e)
         return setup, card, wifi, address
+
+    async def _hotspot_credentials(self) -> dict | None:
+        read_at, value = self._credentials
+        if time.monotonic() - read_at >= CREDENTIALS_S or value is None:
+            value = await system.hotspot_credentials()
+            self._credentials = (time.monotonic(), value)
+        return value
+
+    def forget_credentials(self):
+        """Le Wi-Fi vient d'être modifié depuis l'interface."""
+        self._credentials = (float("-inf"), None)
 
     async def _idle_screen(self) -> Path:
         situation = await self._connection()

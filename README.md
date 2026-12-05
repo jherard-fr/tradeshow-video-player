@@ -107,7 +107,7 @@ No command line, no SSH key, no network needed.
 3. Put the card in the Pi, plug in the TV and the power. The first start takes a few minutes and the Pi may restart by itself.
 4. The TV shows the logo, the **name of the player's Wi-Fi, its password and two QR codes**. With your phone, scan **1. Wi-Fi** to join the network, then **2. Interface** to open the administration (or browse to **http://10.42.0.1**).
 
-Each player creates its own password on first start. **It disappears from the screen as soon as you choose a stand-alone video**: note it, or change it in *Settings > Player Wi-Fi*.
+Each player creates its own password on first start. **It disappears from the screen as soon as you choose a stand-alone video**, and comes back only if you remove that video to set the player up again. Change it in *Settings > Player Wi-Fi*.
 
 The Wi-Fi country is France. For another country, before the first start, create a file named `wifi-country.txt` on the card's `bootfs` partition containing the two letter code (for example `GB`).
 
@@ -182,7 +182,7 @@ An assignment you make always takes priority over the built-in behaviour of a ke
 
 ### What the TV tells you during setup
 
-As long as no stand-alone video is chosen, the logo screen follows what happens: it first explains how to join the player (Wi-Fi QR code, or network cable), then, **as soon as it sees a phone on its Wi-Fi or a network cable**, shows the matching QR code and address of the setup page. While you pair a remote, a banner at the bottom of the screen shows each step.
+As long as no stand-alone video is chosen, the logo screen follows what happens: without a cable it shows the Wi-Fi QR code with the network name and password, and that you can also plug in an Ethernet cable; then, **as soon as it sees a phone on its Wi-Fi or a network cable**, shows the matching QR code and address of the setup page. While you pair a remote, a banner at the bottom of the screen shows each step.
 
 ### Tip: use a picture button to show a QR code
 
