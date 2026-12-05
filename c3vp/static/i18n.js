@@ -214,7 +214,7 @@ const I18N = /*JSON*/{
   "Un lecteur vidéo autonome sur Raspberry Pi, relié à un téléviseur en HDMI : à l'écran, uniquement vos contenus.": "A self-contained video player on a Raspberry Pi, connected to a TV over HDMI: nothing on screen but your content.",
   "Une vidéo stand alone démarre à l'allumage et tourne en boucle, avec un fondu au noir.": "A stand-alone video starts at power-up and loops, with a fade to black.",
   "Chaque bouton de la télécommande lance une vidéo de la clé USB ou affiche une image tant qu'il est enfoncé.": "Each remote button launches a video from the USB key or shows a picture while it is held.",
-  "Tout se règle depuis un téléphone ou un ordinateur, par le Wi-Fi du lecteur, sans application à installer.": "Everything is set up from a phone or a computer over the player Wi-Fi, with no app to install.",
+  "Tout se règle depuis un téléphone ou un ordinateur, par le Wi-Fi du lecteur ou par le réseau local en Ethernet, sans application à installer.": "Everything is set up from a phone or a computer, over the player Wi-Fi or the local network over Ethernet, with no app to install.",
   "Un Minitel des années 80 transformé en terminal de conversation avec une IA.": "A 1980s French Minitel turned into an AI chat terminal.",
   "L'application iPhone qui annonce vos morceaux à la voix, comme à la radio dans les années 80.": "The iPhone app that announces your tracks out loud, like 1980s radio.",
   "Enregistrement et transcription par IA des réunions, conférences et entretiens.": "AI recording and transcription for meetings, conferences and interviews.",

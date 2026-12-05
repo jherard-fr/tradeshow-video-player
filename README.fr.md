@@ -13,7 +13,7 @@ Une réalisation de [Crystal Trois](https://crystal-trois.com) - [video-player.c
 - Un bouton peut afficher une **image de la clé USB tant qu'il est enfoncé**.
 - Pause, retour à la boucle, volume et son coupé depuis la télécommande.
 - Durée du fondu et pause de fin réglables ; son coupé global ou par vidéo.
-- Administration web (français et anglais) par le **Wi-Fi du lecteur**, avec portail captif.
+- Administration web (français et anglais) depuis un téléphone par le **Wi-Fi du lecteur** (avec portail captif), ou depuis **tout appareil du réseau local** quand le lecteur est relié par un **câble Ethernet**.
 - **Mises à jour depuis GitHub** : l'interface annonce une nouvelle version, montre son contenu et l'installe, avec autotest, contrôle de santé et **retour arrière automatique**.
 - À l'allumage, et tant qu'il n'y a pas de vidéo stand alone ou de clé USB, l'écran montre le logo, un QR code et **l'adresse IP du lecteur** ; à l'allumage, un compte à rebours de 15 secondes précède la vidéo.
 - **Mot de passe d'administration** facultatif, créé dans l'interface web.

@@ -13,7 +13,7 @@ Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player
 - A button can show a **picture from the USB key while it is held**.
 - Pause, back to loop, volume and mute from the remote.
 - Adjustable fade duration and end hold; mute globally or per video.
-- Web administration (English and French) over the player's own **Wi-Fi hotspot**, with captive portal.
+- Web administration (English and French), from a phone over the player's own **Wi-Fi hotspot** (with captive portal), or from **any device on your local network** when the player is plugged in with an **Ethernet cable**.
 - **Updates from GitHub**: the interface announces a new version, shows what it contains and installs it, with self-test, health check and **automatic rollback**.
 - At power-up, and whenever there is no stand-alone video or USB key, the screen shows the logo, a QR code and the **player's IP address**; at power-up a 15 second countdown precedes the video.
 - Optional **administration password**, created in the web interface.
