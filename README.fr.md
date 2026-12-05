@@ -92,9 +92,26 @@ Pour vérifier un modèle sur le Pi : `sudo apt install evtest && sudo evtest`, 
 
 ### Il vous faut
 
-Un Raspberry Pi, une carte microSD, un ordinateur avec lecteur SD, un câble Ethernet vers la box, un téléviseur HDMI, une clé USB avec vos vidéos, une télécommande.
+Un Raspberry Pi, une carte microSD (8 Go ou plus avec l'image prête à l'emploi), un ordinateur avec lecteur SD, un téléviseur HDMI, une clé USB avec vos vidéos, une télécommande.
 
-### Méthode A : carte SD qui s'installe toute seule (sans écran ni clavier)
+### La méthode simple : image de carte SD prête à l'emploi
+
+Aucune ligne de commande, aucune clé SSH, aucun réseau nécessaire.
+
+> **État : nouveauté de la version 0.4.0, encore en cours de validation sur le matériel.** Vos retours sont bienvenus.
+
+1. Télécharger `tradeshow-video-player-X.Y.Z.img.xz` sur la [page des versions](https://github.com/jherard-fr/tradeshow-video-player/releases) (environ 1 Go). Un fichier `.sha256` permet de vérifier le téléchargement.
+2. Ouvrir [Raspberry Pi Imager](https://www.raspberrypi.com/software/), choisir le modèle de Pi, puis **Utiliser une image personnalisée**, sélectionner le fichier et la carte. Si Imager propose la **personnalisation du système, répondre non**.
+3. Mettre la carte dans le Pi, brancher la TV et l'alimentation. Le premier démarrage prend quelques minutes et le Pi peut redémarrer seul.
+4. La TV affiche le logo, le **nom du Wi-Fi du lecteur, son mot de passe et un QR code**. Scanner le code avec le téléphone : il rejoint le réseau et l'interface s'ouvre (sinon **http://10.42.0.1**).
+
+Chaque lecteur crée son propre mot de passe au premier démarrage. **Il disparaît de l'écran dès que vous choisissez une vidéo stand alone** : notez-le, ou changez-le dans *Réglages > Wi-Fi du lecteur*.
+
+Le pays du Wi-Fi est la France. Pour un autre pays, avant le premier démarrage, créer sur la partition `bootfs` de la carte un fichier `wifi-country.txt` contenant les deux lettres du pays (par exemple `BE`).
+
+L'accès SSH est désactivé dans cette image.
+
+### Méthode avancée A : carte SD auto-installée avec accès SSH
 
 Préparée depuis un ordinateur avec Python 3 et Git (commandes utilisées sous Windows).
 
@@ -102,7 +119,7 @@ Préparée depuis un ordinateur avec Python 3 et Git (commandes utilisées sous 
    `git clone https://github.com/jherard-fr/tradeshow-video-player.git`
    puis `cd tradeshow-video-player`.
 2. Créer au besoin une clé SSH de maintenance : `ssh-keygen -t ed25519 -f $HOME/.ssh/c3vp_pi`
-3. Générer les fichiers : `python tools/prepare_sd.py files carte --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.3.0`
+3. Générer les fichiers : `python tools/prepare_sd.py files carte --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.4.0`
 4. Écrire **Raspberry Pi OS Lite (64-bit)** avec Raspberry Pi Imager en ligne de commande (administrateur sous Windows) :
    `rpi-imager-cli.cmd --cloudinit-userdata carte\user-data --cloudinit-networkconfig carte\network-config image.img.xz \\.\PhysicalDriveN`
    Vérifier soigneusement le numéro du disque : il est entièrement effacé.
@@ -111,7 +128,7 @@ Préparée depuis un ordinateur avec Python 3 et Git (commandes utilisées sous 
 
 Le mot de passe du Wi-Fi est noté dans `acces-carte.local.txt` dans le dossier du projet (exclu de Git). En cas de problème, remettre la carte dans l'ordinateur et lire `c3vp/install.log` sur `bootfs`.
 
-### Méthode B : installation manuelle
+### Méthode avancée B : installation manuelle
 
 1. Avec Raspberry Pi Imager, écrire **Raspberry Pi OS Lite (64-bit)**. Dans les réglages avancés : nom d'hôte (par exemple `crystal-player`), SSH activé, un utilisateur, pays Wi-Fi.
 2. Démarrer le Pi relié par Ethernet et s'y connecter en SSH.
@@ -189,7 +206,7 @@ Les affectations sont enregistrées par chemin de fichier : une nouvelle clé av
 
 ### Maintenance en SSH
 
-`ssh -i $HOME/.ssh/c3vp_pi crystal@<adresse>` pour une carte auto-installée, ou votre utilisateur pour une installation manuelle.
+`ssh -i $HOME/.ssh/c3vp_pi crystal@<adresse>` pour une carte auto-installée, ou votre utilisateur pour une installation manuelle. SSH est désactivé dans l'image prête à l'emploi ; pour l'activer, modifier `user-data` sur la partition `bootfs` avant le tout premier démarrage.
 
 ## Formats de vidéos et d'images
 
@@ -244,7 +261,8 @@ Pour suivre une copie privée du dépôt, coller un jeton GitHub en lecture seul
 
 - **Il n'y a aucun mot de passe par défaut.** Toute personne connectée au Wi-Fi du lecteur, ou au réseau câblé sur lequel il est branché, peut alors utiliser l'interface, y compris installer une mise à jour ou éteindre le lecteur. L'adresse IP étant affichée sur la TV, **créer un mot de passe** dans *Réglages > Mot de passe de l'administration* (6 caractères minimum).
 - Seule une empreinte salée est enregistrée. L'interface est en HTTP simple : ne pas réutiliser un mot de passe sensible, et garder le mot de passe Wi-Fi privé.
-- Mot de passe oublié : en SSH, lancer `sudo rm /var/lib/c3vp/auth.json`, puis recharger la page. La télécommande fonctionne sans mot de passe.
+- **Mot de passe oublié** (administration ou Wi-Fi) : éteindre, mettre la carte dans un ordinateur et créer sur la partition `bootfs` un fichier vide nommé `c3vp-reset` (`c3vp-reset.txt` convient aussi). Au démarrage suivant, le mot de passe d'administration est supprimé et la TV montre une fois le nom et le mot de passe du Wi-Fi, pendant l'écran de démarrage. La télécommande fonctionne sans mot de passe.
+- Qui peut sortir la carte peut donc remettre l'accès à zéro : garder le lecteur hors de portée.
 - Les mises à jour installent du code exécuté avec les droits administrateur : ne suivre qu'un dépôt de confiance.
 - Le lecteur tourne sous un utilisateur sans privilèges ; la clé USB est montée en lecture seule.
 

@@ -94,9 +94,26 @@ To check a model on the Pi: `sudo apt install evtest && sudo evtest`, pick the r
 
 ### What you need
 
-A Raspberry Pi, a microSD card, a computer with an SD reader, an Ethernet cable to your router, a TV with HDMI, a USB key with your videos, a remote.
+A Raspberry Pi, a microSD card (8 GB or more with the ready-to-use image), a computer with an SD reader, a TV with HDMI, a USB key with your videos, a remote.
 
-### Option A: self-installing SD card (no screen, no keyboard)
+### The easy way: ready-to-use SD card image
+
+No command line, no SSH key, no network needed.
+
+> **Status: new in 0.4.0 and still being validated on real hardware.** Please report how it goes.
+
+1. Download `tradeshow-video-player-X.Y.Z.img.xz` from the [releases page](https://github.com/jherard-fr/tradeshow-video-player/releases) (about 1 GB). A `.sha256` file lets you check the download.
+2. Open [Raspberry Pi Imager](https://www.raspberrypi.com/software/), choose your Pi, then **Use custom** and select the downloaded file, choose the card. If Imager offers **OS customisation, answer No**.
+3. Put the card in the Pi, plug in the TV and the power. The first start takes a few minutes and the Pi may restart by itself.
+4. The TV shows the logo, the **name of the player's Wi-Fi, its password and a QR code**. Scan the code with your phone: it joins the network, and the interface opens (otherwise browse to **http://10.42.0.1**).
+
+Each player creates its own password on first start. **It disappears from the screen as soon as you choose a stand-alone video**: note it, or change it in *Settings > Player Wi-Fi*.
+
+The Wi-Fi country is France. For another country, before the first start, create a file named `wifi-country.txt` on the card's `bootfs` partition containing the two letter code (for example `GB`).
+
+SSH is disabled in this image.
+
+### Advanced option A: self-installing SD card with SSH access
 
 Prepared from a computer with Python 3 and Git (the commands below were used on Windows).
 
@@ -104,7 +121,7 @@ Prepared from a computer with Python 3 and Git (the commands below were used on 
    `git clone https://github.com/jherard-fr/tradeshow-video-player.git`
    then `cd tradeshow-video-player`.
 2. Create an SSH key for maintenance if you do not have one: `ssh-keygen -t ed25519 -f $HOME/.ssh/c3vp_pi`
-3. Generate the files: `python tools/prepare_sd.py files card --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.3.0`
+3. Generate the files: `python tools/prepare_sd.py files card --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.4.0`
 4. Write **Raspberry Pi OS Lite (64-bit)** with the Raspberry Pi Imager command line (as administrator on Windows):
    `rpi-imager-cli.cmd --cloudinit-userdata card\user-data --cloudinit-networkconfig card\network-config image.img.xz \\.\PhysicalDriveN`
    Check the drive number carefully: the whole drive is erased.
@@ -113,7 +130,7 @@ Prepared from a computer with Python 3 and Git (the commands below were used on 
 
 The Wi-Fi password is written to `acces-carte.local.txt` in the project folder (ignored by Git). If something goes wrong, put the card back in the computer and read `c3vp/install.log` on `bootfs`.
 
-### Option B: manual installation
+### Advanced option B: manual installation
 
 1. With Raspberry Pi Imager, write **Raspberry Pi OS Lite (64-bit)**. In the advanced settings choose a host name (for example `crystal-player`), enable SSH, create a user, and set the Wi-Fi country.
 2. Boot the Pi with an Ethernet cable and connect over SSH.
@@ -193,7 +210,7 @@ Assignments are stored by file path: a new key with the same folder layout keeps
 
 ### Maintenance over SSH
 
-`ssh -i $HOME/.ssh/c3vp_pi crystal@<address>` for a self-installed card, or your own user for a manual installation.
+`ssh -i $HOME/.ssh/c3vp_pi crystal@<address>` for a self-installed card, or your own user for a manual installation. SSH is disabled in the ready-to-use image; to enable it, edit `user-data` on the `bootfs` partition before the very first start.
 
 ## Video and picture formats
 
@@ -250,7 +267,8 @@ A fork updates from its own repository by changing `REPO` in `c3vp/updater.py`.
 
 - **There is no password by default.** Anyone connected to the player's Wi-Fi, or to the wired network it is plugged into, can then use the interface, including installing updates and shutting the player down. As the IP address is displayed on the TV, **create a password** in *Settings > Administration password* (6 characters minimum).
 - Only a salted hash is stored. The interface uses plain HTTP: do not reuse a sensitive password, and keep the Wi-Fi password private.
-- Forgotten password: connect over SSH, run `sudo rm /var/lib/c3vp/auth.json`, then reload the page. The remote keeps working without any password.
+- **Forgotten password** (administration or Wi-Fi): power off, put the card in a computer and create an empty file named `c3vp-reset` on the `bootfs` partition (`c3vp-reset.txt` works too). At the next start the administration password is removed and the TV shows the Wi-Fi name and password once, during the start-up screen. The remote keeps working without any password.
+- Anyone who can take the card out can therefore reset the access: keep the player out of reach.
 - Updates install code that runs with administrator rights. Only follow a repository you trust.
 - The player runs as an unprivileged user; the USB key is mounted read-only.
 
@@ -279,10 +297,11 @@ c3vp/
   system.py     Bluetooth, hotspot, power
   updater.py    updates, version rotation, rollback
   auth.py       optional administration password
+  wificard.py   Wi-Fi details shown on screen by image-installed players
   config.py     settings, atomic storage (safe against power cuts)
   static/       interface (plain HTML, CSS, JS), fonts and logo
 system/         installation, systemd services, udev, polkit, diagnostics
-tools/          SD card preparation, idle screen generator
+tools/          SD card preparation, image build, idle screen generator
 tests/
 ```
 
