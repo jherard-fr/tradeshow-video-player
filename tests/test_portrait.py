@@ -162,6 +162,21 @@ class ConverterTest(unittest.TestCase):
             (key / "a.mp4").write_bytes(b"autre contenu")
             self.assertIsNone(other.ready("a.mp4", key / "a.mp4", RIGHT))
 
+    @unittest.skipUnless(os.name == "posix", "liens symboliques")
+    def test_links_planted_on_the_key_are_not_followed(self):
+        with tempfile.TemporaryDirectory() as td:
+            key, target = Path(td) / "usb", Path(td) / "secret"
+            (key / ".c3vp-portrait").mkdir(parents=True)
+            target.write_text("intact")
+            os.symlink(target, key / ".c3vp-portrait" / ".essai")
+            writer = rotator.KeyWriter(key)
+            with mock.patch.object(rotator.KeyWriter, "_unit", mock.AsyncMock(return_value=True)):
+                self.assertTrue(asyncio.run(writer.open()))
+                self.assertEqual(target.read_text(), "intact")
+                (key / ".c3vp-portrait").rmdir()
+                os.symlink(Path(td), key / ".c3vp-portrait")
+                self.assertFalse(asyncio.run(rotator.KeyWriter(key).open()))
+
     def test_card_is_the_fallback_when_the_key_cannot_be_written(self):
         with tempfile.TemporaryDirectory() as td:
             job = rotator.Rotator(Path(td) / "sd", root=Path(td) / "absente" / "usb")

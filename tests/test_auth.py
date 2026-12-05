@@ -1,4 +1,5 @@
 """Mot de passe facultatif de l'administration."""
+import asyncio
 import tempfile
 import unittest
 from pathlib import Path
@@ -39,6 +40,22 @@ class AuthTest(unittest.TestCase):
 
 @unittest.skipIf(httpx is None, "httpx absent")
 class AuthWebTest(unittest.IsolatedAsyncioTestCase):
+    async def test_other_sites_and_huge_requests_are_refused(self):
+        from c3vp.web import create_app
+        with tempfile.TemporaryDirectory() as td:
+            engine = Engine(Store(Path(td) / "state.json"), FakePlayer(), Path(td))
+            app = create_app(engine.store, engine)
+            async with httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://127.0.0.1") as c:
+                for headers in ({"Origin": "http://evil.example"}, {"Origin": "null"},
+                                {"Sec-Fetch-Site": "cross-site"}):
+                    r = await c.post("/api/control/pause", headers=headers)
+                    self.assertEqual(r.status_code, 403, headers)
+                r = await c.post("/api/control/pause", headers={"Origin": "http://127.0.0.1"})
+                self.assertEqual(r.status_code, 200)
+                self.assertEqual((await c.get("/api/state", headers={"Origin": "http://evil.example"})).status_code, 200)
+                r = await c.post("/api/auth/login", content=b'{"password": "' + b"x" * 70000 + b'"}')
+                self.assertEqual(r.status_code, 413)
+
     async def test_protection(self):
         from c3vp.web import create_app
         with tempfile.TemporaryDirectory() as td:
@@ -63,8 +80,15 @@ class AuthWebTest(unittest.IsolatedAsyncioTestCase):
                 r = await other.post("/api/auth/login", json={"password": "secret-1"})
                 self.assertEqual(r.status_code, 200)
                 self.assertEqual((await other.get("/api/state")).status_code, 200)
-                for _ in range(5):
-                    await other.post("/api/auth/login", json={"password": "faux"})
+                # Host falsifié : le chemin protégé reste protégé
+                async with client() as stranger:
+                    for host in ("x?.local", "x#.local", "x/..?.local"):
+                        r = await stranger.get("/api/state", headers={"Host": host})
+                        self.assertEqual(r.status_code, 400, host)
+                # Essais simultanés : la limite compte aussi
+                answers = await asyncio.gather(*[other.post("/api/auth/login", json={"password": "faux"})
+                                                 for _ in range(20)])
+                self.assertLessEqual(sum(a.status_code == 403 for a in answers), 5)
                 r = await other.post("/api/auth/login", json={"password": "secret-1"})
                 self.assertEqual(r.status_code, 429)
 

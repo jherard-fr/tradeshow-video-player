@@ -52,6 +52,16 @@ class VersionTest(unittest.TestCase):
                 updater._extract(td / "a.tar.gz", td / "out")
                 self.assertEqual(updater._version_of(td / "out"), "9.9.9")
 
+    def test_version_number_cannot_name_another_folder(self):
+        with tempfile.TemporaryDirectory() as td:
+            td = Path(td)
+            with mock.patch.object(updater, "RELEASES", td):
+                for n, bad in enumerate(("../../etc", "1.2.3/../..", "..", "1.2", " 1.2.3")):
+                    make_archive(td / f"{n}.tar.gz", bad)
+                    updater._extract(td / f"{n}.tar.gz", td / f"out{n}")
+                    with self.assertRaises(RuntimeError, msg=bad):
+                        updater._version_of(td / f"out{n}")
+
     def test_extract_rejects_traversal(self):
         with tempfile.TemporaryDirectory() as td:
             td = Path(td)

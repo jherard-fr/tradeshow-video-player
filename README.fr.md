@@ -17,7 +17,7 @@ Une réalisation de [Crystal Trois](https://crystal-trois.com) - [video-player.c
 - **[Fiche des boutons à imprimer](#fiche-des-boutons-à-imprimer)** : une page A4 avec les miniatures, les titres et le dessin de la télécommande, enregistrable en PDF depuis un téléphone.
 - **[Détection automatique de la connexion](#détection-automatique-de-la-connexion)** : la TV indique seule quoi faire selon qu'un téléphone ou un câble réseau est branché.
 - **[Installation simplifiée](#installation-simplifiée)** : une image de carte SD prête à l'emploi, sans ligne de commande.
-- Administration web (français et anglais) depuis un téléphone par le **Wi-Fi du lecteur** (en scannant les deux QR codes, ou à l'adresse http://10.42.0.1), ou depuis **tout appareil du réseau local** quand le lecteur est relié par un **câble Ethernet**.
+- Administration web (français et anglais) depuis un téléphone par le **Wi-Fi du lecteur** (en scannant le QR code affiché sur la TV, ou à l'adresse http://10.42.0.1), ou depuis **tout appareil du réseau local** quand le lecteur est relié par un **câble Ethernet**.
 - **Mises à jour depuis GitHub** : l'interface annonce une nouvelle version, montre son contenu et l'installe, avec autotest, contrôle de santé et **retour arrière automatique**.
 - À l'allumage, et tant qu'il n'y a pas de vidéo stand alone ou de clé USB, l'écran montre le logo, un QR code et **l'adresse IP du lecteur** ; à l'allumage, un compte à rebours de 15 secondes précède la vidéo.
 - **Mot de passe d'administration** facultatif, créé dans l'interface web.
@@ -45,7 +45,7 @@ Pour un lecteur neuf, aucune ligne de commande : une **image de carte SD prête 
 
 1. Télécharger l'image et l'écrire sur la carte avec Raspberry Pi Imager.
 2. Mettre la carte dans le Pi, brancher la TV et l'alimentation.
-3. Scanner avec un téléphone les QR codes affichés sur la TV.
+3. Avec un téléphone, scanner le QR code affiché sur la TV, puis celui qui le remplace.
 
 Aucun réseau ni compte n'est nécessaire. Le détail, et les autres méthodes, sont dans la rubrique [Installation](#installation).
 
@@ -96,7 +96,7 @@ Une vidéo d'une heure en portrait 1080p demande donc environ **3 h 30** : à pr
 
 ### La clé USB
 
-Les copies sont rangées sur la clé, dans le dossier caché `.c3vp-portrait`, et la suivent d'un lecteur à l'autre. **Vos fichiers ne sont jamais modifiés.** L'écriture n'est ouverte que pendant la préparation : **ne pas retirer la clé à ce moment-là**. Prévoir au plus 1 Mo par seconde de vidéo ; si la clé est pleine ou protégée en écriture (ou si une copie dépasse les 4 Go du FAT32), la carte SD prend le relais.
+Les copies sont rangées sur la clé, dans le dossier caché `.c3vp-portrait`, et la suivent d'un lecteur à l'autre. **Vos fichiers ne sont jamais modifiés.** L'écriture n'est ouverte que pendant la préparation : **ne pas retirer la clé à ce moment-là**. Prévoir environ 1,2 Mo par seconde de vidéo plein écran. Sur une clé FAT32, un fichier ne peut pas dépasser 4 Go, soit environ 55 minutes de vidéo portrait plein écran : choisir exFAT au-delà. Si la clé est pleine, protégée en écriture ou la copie trop grosse pour elle, la carte SD prend le relais.
 
 ### Si l'écran sait pivoter l'image lui-même
 
@@ -133,11 +133,11 @@ Si le bouton reste sans effet dans la petite fenêtre qui s'ouvre à la connexio
 |---|---|
 | Carte | Raspberry Pi 3B+ (voir ci-dessous) |
 | Alimentation | Bloc officiel 5,1 V 2,5 A pour un Pi 3B+. Une alimentation faible provoque des saccades. |
-| Carte microSD | 16 Go ou plus, classe A1 |
+| Carte microSD | 8 Go minimum avec l'image prête à l'emploi, 16 Go ou plus conseillés (copies en portrait, mises à jour), classe A1 |
 | Clé USB | FAT32, exFAT ou NTFS. Montée en lecture seule ; seul le mode portrait y écrit, pendant la préparation, dans un dossier caché. |
 | Téléviseur ou écran | Entrée HDMI (le son passe par le HDMI) |
 | Télécommande | Bluetooth HID (voir ci-dessous) |
-| Câble Ethernet | Pour l'installation et les mises à jour en ligne (le Wi-Fi sert au hotspot) |
+| Câble Ethernet | Pour les mises à jour en ligne et les méthodes d'installation avancées (inutile avec l'image prête à l'emploi ; le Wi-Fi sert au hotspot) |
 
 ## Modèles de Raspberry Pi compatibles
 
@@ -199,7 +199,7 @@ Aucune ligne de commande, aucune clé SSH, aucun réseau nécessaire.
 1. Télécharger `tradeshow-video-player-X.Y.Z.img.xz` sur la [page des versions](https://github.com/jherard-fr/tradeshow-video-player/releases) (environ 1 Go). Un fichier `.sha256` permet de vérifier le téléchargement.
 2. Ouvrir [Raspberry Pi Imager](https://www.raspberrypi.com/software/), choisir le modèle de Pi, puis **Utiliser une image personnalisée**, sélectionner le fichier et la carte. Si Imager propose la **personnalisation du système, répondre non**.
 3. Mettre la carte dans le Pi, brancher la TV et l'alimentation. Le premier démarrage prend quelques minutes et le Pi peut redémarrer seul.
-4. La TV affiche le logo, le **nom du Wi-Fi du lecteur, son mot de passe et deux QR codes**. Avec le téléphone, scanner **1. Wi-Fi** pour rejoindre le réseau, puis **2. Interface** pour ouvrir l'administration (ou aller à **http://10.42.0.1**).
+4. La TV affiche le logo, le **nom du Wi-Fi du lecteur, son mot de passe et un QR code**. Le scanner avec le téléphone pour rejoindre le réseau ; quelques secondes plus tard, la TV affiche un second code qui ouvre l'administration (ou aller à **http://10.42.0.1**).
 
 Chaque lecteur crée son propre mot de passe au premier démarrage. **Il disparaît de l'écran dès que vous choisissez une vidéo stand alone**, et ne revient que si vous retirez cette vidéo pour régler de nouveau le lecteur. Il se change dans *Réglages > Wi-Fi du lecteur*.
 
@@ -215,7 +215,7 @@ Préparée depuis un ordinateur avec Python 3 et Git (commandes utilisées sous 
    `git clone https://github.com/jherard-fr/tradeshow-video-player.git`
    puis `cd tradeshow-video-player`.
 2. Créer au besoin une clé SSH de maintenance : `ssh-keygen -t ed25519 -f $HOME/.ssh/c3vp_pi`
-3. Générer les fichiers : `python tools/prepare_sd.py files carte --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.8.0`
+3. Générer les fichiers : `python tools/prepare_sd.py files carte --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.8.1`
 4. Écrire **Raspberry Pi OS Lite (64-bit)** avec Raspberry Pi Imager en ligne de commande (administrateur sous Windows) :
    `rpi-imager-cli.cmd --cloudinit-userdata carte\user-data --cloudinit-networkconfig carte\network-config image.img.xz \\.\PhysicalDriveN`
    Vérifier soigneusement le numéro du disque : il est entièrement effacé.
@@ -238,7 +238,7 @@ sudo bash system/install.sh --ssid "Crystal-Trois-Player" --password "un-mot-de-
 sudo reboot
 ```
 
-Sans `--password`, un mot de passe est généré et affiché à la fin : notez-le. `--band a` choisit le 5 GHz (non essayé).
+Sans `--password`, un mot de passe est généré et affiché à la fin : notez-le. `--band a` choisit le 5 GHz (non essayé). Le pays Wi-Fi déjà réglé sur le Pi est conservé (la France à défaut) ; `--country BE` le change. Avec la carte auto-installée (méthode A), un fichier `wifi-country.txt` sur `bootfs` fait de même.
 
 ### Premier réglage
 
@@ -259,7 +259,7 @@ Au premier démarrage, la TV affiche l'écran au logo ; si le lecteur est relié
 
 | Situation | Comportement |
 |---|---|
-| Démarrage | Logo, QR code et adresse IP pendant 15 secondes avec compte à rebours, puis fondu vers la vidéo stand alone, en boucle à l'infini. Un bouton de la télécommande écourte l'attente. |
+| Démarrage | Logo, QR code et adresse IP pendant 15 secondes avec compte à rebours, puis fondu vers la vidéo stand alone, en boucle à l'infini. Un bouton affecté à une vidéo, le retour à la boucle ou la touche effacement écourtent l'attente. |
 | Fin de la vidéo stand alone | Fondu au noir, retour au début, fondu d'entrée |
 | Bouton vidéo | Fondu, vidéo, pause sur la dernière image, fondu, retour à la boucle |
 | Autre bouton vidéo pendant une lecture | Fondu puis nouvelle vidéo |
@@ -351,7 +351,7 @@ La nouvelle version est téléchargée, testée, mise en service et contrôlée.
 
 Sans Internet : poser l'archive `.tar.gz` d'une version à la racine de la clé USB, un bouton d'installation apparaît.
 
-Pour suivre une copie privée du dépôt, coller un jeton GitHub en lecture seule (*Contents : Read-only*) dans *Réglages > Mises à jour*.
+Pour suivre une copie privée du dépôt, coller un jeton GitHub en lecture seule (*Contents : Read-only*) dans *Réglages > Mises à jour*. Une copie se met à jour depuis son propre dépôt à condition de changer `REPO` dans `c3vp/updater.py`.
 
 ### Publier une version (mainteneurs)
 
@@ -365,7 +365,7 @@ Pour suivre une copie privée du dépôt, coller un jeton GitHub en lecture seul
 - Seule une empreinte salée est enregistrée. L'interface est en HTTP simple : ne pas réutiliser un mot de passe sensible, et garder le mot de passe Wi-Fi privé.
 - **Mot de passe oublié** (administration ou Wi-Fi) : éteindre, mettre la carte dans un ordinateur et créer sur la partition `bootfs` un fichier vide nommé `c3vp-reset` (`c3vp-reset.txt` convient aussi). Au démarrage suivant, le mot de passe d'administration est supprimé et la TV montre une fois le nom et le mot de passe du Wi-Fi, pendant l'écran de démarrage. La télécommande fonctionne sans mot de passe.
 - Qui peut sortir la carte peut donc remettre l'accès à zéro : garder le lecteur hors de portée.
-- Les mises à jour installent du code exécuté avec les droits administrateur : ne suivre qu'un dépôt de confiance.
+- Les mises à jour installent du code exécuté avec les droits administrateur : ne suivre qu'un dépôt de confiance. **L'installation depuis la clé USB exécute l'archive avec ces droits sans vérifier sa provenance** : n'installer qu'une archive téléchargée par vous-même, jamais celle trouvée sur la clé d'un tiers.
 - Le lecteur tourne sous un utilisateur sans privilèges ; la clé USB est montée en lecture seule, sauf pendant la préparation des vidéos pour un écran en portrait.
 
 ## Dépannage

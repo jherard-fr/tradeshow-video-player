@@ -363,7 +363,11 @@ const I18N = /*JSON*/{
   "Version {version} installée": "Version {version} installed",
   "Échec : {message}": "Failed: {message}",
   "Orientation invalide": "Invalid orientation",
-  "Préparation des vidéos pour le portrait en cours : patientez ou revenez en paysage": "Videos are being prepared for portrait: please wait or go back to landscape"
+  "Préparation des vidéos pour le portrait en cours : patientez ou revenez en paysage": "Videos are being prepared for portrait: please wait or go back to landscape",
+  "Requête refusée": "Request refused",
+  "Requête refusée : elle vient d'une autre page": "Request refused: it comes from another page",
+  "Demande trop volumineuse": "Request too large",
+  "numéro de version invalide dans l'archive": "invalid version number in the archive"
  }
 }/*FIN*/;
 

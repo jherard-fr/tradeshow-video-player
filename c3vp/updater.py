@@ -208,6 +208,9 @@ def _version_of(release_dir: Path) -> str:
     m = re.search(r'__version__\s*=\s*"([^"]+)"', txt)
     if not m:
         raise RuntimeError("version introuvable dans l'archive")
+    # Le numéro nomme un dossier créé en root : rien d'autre que X.Y.Z
+    if not re.fullmatch(r"\d{1,5}\.\d{1,5}\.\d{1,5}", m.group(1)):
+        raise RuntimeError("numéro de version invalide dans l'archive")
     return m.group(1)
 
 

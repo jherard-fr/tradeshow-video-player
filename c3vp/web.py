@@ -6,7 +6,9 @@ import ipaddress
 import json
 import logging
 import os
+import re
 import time
+from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse, PlainTextResponse,
@@ -24,11 +26,25 @@ log = logging.getLogger("c3vp.web")
 PORTAL_IP = os.environ.get("C3VP_PORTAL_IP", "10.42.0.1")
 ALLOWED_HOSTS = {PORTAL_IP, "player.lan", "crystal.lan", "localhost", "127.0.0.1"}
 COOKIE = "c3vp_session"
+HOST_HEADER = re.compile(r"[A-Za-z0-9._\-\[\]:%]*")    # nom ou adresse, port facultatif
+BODY_LIMIT = 64 * 1024                                  # aucune demande n'a besoin de plus
 OPEN_API = {"/api/health", "/api/auth", "/api/auth/login"}   # sans mot de passe
 PREPARING = "Préparation des vidéos pour le portrait en cours : patientez ou revenez en paysage"
 # Ce qui reste possible pendant la préparation : orientation, accès, redémarrage
 OPEN_WHILE_PREPARING = ("/api/settings", "/api/auth", "/api/system/", "/api/report/")
 HW_KEYS = {"hwdec", "vo", "gpu_context", "audio_device", "drm_mode", "fade_method"}
+
+
+def foreign_page(method: str, host: str, headers) -> bool:
+    """Vrai si une demande qui agit vient de la page d'un autre site : sans
+    mot de passe, n'importe quelle page ouverte sur un appareil du réseau
+    pourrait sinon piloter le lecteur. Les navigateurs annoncent l'origine."""
+    if method in ("GET", "HEAD", "OPTIONS"):
+        return False
+    if headers.get("sec-fetch-site") == "cross-site":
+        return True
+    origin = headers.get("origin")
+    return origin is not None and urlsplit(origin).netloc.lower() != host.lower()
 
 
 def is_portal_probe(host_header: str) -> bool:
@@ -77,6 +93,7 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
     update_cache: dict = {}
     thumb_lock = asyncio.Semaphore(1)
     auth = Auth(store.path.parent / "auth.json")
+    password_lock = asyncio.Lock()
 
     def signed_in(request: Request) -> bool:
         return not auth.is_set() or auth.valid_token(request.cookies.get(COOKIE))
@@ -84,20 +101,27 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
     # ---------- noms étrangers (le DNS du hotspot renvoie tout vers le lecteur) ----------
     @app.middleware("http")
     async def captive_portal(request: Request, call_next):
+        # Le chemin réellement demandé : request.url est reconstruit à partir
+        # de l'en-tête Host, qu'un visiteur choisit librement
+        path = request.scope["path"]
+        host = request.headers.get("host", "")
+        if not HOST_HEADER.fullmatch(host):
+            return JSONResponse({"error": "Requête refusée"}, status_code=400)
         if IS_LINUX and is_portal_probe(request.headers.get("host", "")):
             # Tests de connexion : réponse « tout va bien ». Toute autre adresse
             # tapée dans un navigateur mène à l'interface.
-            return connectivity_answer(request.url.path) or \
+            return connectivity_answer(path) or \
                 RedirectResponse(f"http://{PORTAL_IP}/", status_code=302)
-        path = request.url.path
-        if path.startswith("/api/") and path not in OPEN_API and not signed_in(request):
+        if path.startswith("/api/") and foreign_page(request.method, host, request.headers):
+            resp = JSONResponse({"error": "Requête refusée : elle vient d'une autre page"}, status_code=403)
+        elif path.startswith("/api/") and path not in OPEN_API and not signed_in(request):
             resp = JSONResponse({"error": "Mot de passe requis"}, status_code=401)
         elif (engine.preparing and request.method not in ("GET", "HEAD") and path.startswith("/api/")
                 and not path.startswith(OPEN_WHILE_PREPARING)):
             resp = JSONResponse({"error": PREPARING}, status_code=409)
         else:
             resp = await call_next(request)
-        if request.url.path.startswith("/api/"):
+        if path.startswith("/api/"):
             resp.headers["Cache-Control"] = "no-store"
         else:       # après une mise à jour, jamais une ancienne interface en cache
             resp.headers.setdefault("Cache-Control", "no-cache")
@@ -177,8 +201,13 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
         }
 
     async def body(request: Request) -> dict:
+        received = bytearray()
+        async for chunk in request.stream():
+            received += chunk
+            if len(received) > BODY_LIMIT:
+                raise HTTPException(413, "Demande trop volumineuse")
         try:
-            data = await request.json()
+            data = json.loads(received)
         except (json.JSONDecodeError, ValueError):
             raise HTTPException(400, "JSON invalide")
         if not isinstance(data, dict):
@@ -194,8 +223,10 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
         client = request.client.host if request.client else "?"
         if auth.blocked(client):
             raise HTTPException(429, "Trop d'essais : patientez une minute")
-        if not await asyncio.to_thread(auth.check, password):
-            auth.failed(client)
+        auth.failed(client)       # compté avant le calcul : les essais simultanés aussi
+        async with password_lock:                     # un seul calcul à la fois
+            ok = await asyncio.to_thread(auth.check, password)
+        if not ok:
             raise HTTPException(403, "Mot de passe incorrect")
         auth.succeeded(client)
 

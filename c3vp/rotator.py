@@ -79,9 +79,13 @@ class KeyWriter:
             if not self.opened:
                 self.opened = True
                 await self._unit("rw")
+            if self.folder.is_symlink():
+                raise OSError("le dossier des copies est un lien")
             self.folder.mkdir(exist_ok=True)
             probe = self.folder / ".essai"
-            probe.write_bytes(b"ok")
+            probe.unlink(missing_ok=True)       # un lien posé là est retiré, pas suivi
+            with open(probe, "xb") as f:
+                f.write(b"ok")
             probe.unlink()
             for part in self.folder.glob("*.part"):      # restes d'une coupure
                 part.unlink(missing_ok=True)
@@ -222,7 +226,8 @@ class Rotator:
     def _find(self, name: str) -> Path | None:
         """La copie, sur la clé de préférence, sinon sur la carte."""
         folders = ([self.key.folder] if self.key else []) + [self.out_dir]
-        return next((d / name for d in folders if (d / name).is_file()), None)
+        return next((d / name for d in folders
+                     if not d.is_symlink() and not (d / name).is_symlink() and (d / name).is_file()), None)
 
     def ready(self, rel: str, full: Path, turn: int) -> Path | None:
         try:

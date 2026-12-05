@@ -3,7 +3,7 @@
 # les vidéos pour un écran en portrait. Lancé en root par les unités
 # c3vp-usb-rw.service et c3vp-usb-ro.service.
 MOUNT=/media/c3vp-usb
-KEEP=nosuid,nodev,noexec,noatime
+KEEP=nosuid,nodev,noexec,noatime,nosymfollow
 mountpoint -q "$MOUNT" || exit 0
 PID=$(systemctl show -p MainPID --value c3vp.service 2>/dev/null)
 # Le lecteur a sa propre vue des montages : l'option doit y être changée aussi
@@ -15,7 +15,8 @@ player() {
 # une version antérieure, sans les droits du lecteur, est remontée
 remount_for_player() {
   grep " $MOUNT " /proc/mounts | grep -qE " (vfat|exfat|ntfs3) " || return 0
-  grep " $MOUNT " /proc/mounts | grep -q "uid=$(id -u c3vp)" && return 0
+  OPTIONS=$(grep " $MOUNT " /proc/mounts)
+  echo "$OPTIONS" | grep -q "uid=$(id -u c3vp)" && echo "$OPTIONS" | grep -q nosymfollow && return 0
   DEV=$(findmnt -no SOURCE "$MOUNT")
   UNIT=$(systemd-escape -p --suffix=mount "$MOUNT")
   systemctl stop "$UNIT" || return 0

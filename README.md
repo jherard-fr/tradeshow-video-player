@@ -17,7 +17,7 @@ Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player
 - A button can show a **picture from the USB key while it is held**.
 - Pause, back to loop, volume and mute from the remote.
 - Adjustable fade duration and end hold; mute globally or per video.
-- Web administration (English and French), from a phone over the player's own **Wi-Fi hotspot** (scan the two QR codes, or browse to http://10.42.0.1), or from **any device on your local network** when the player is plugged in with an **Ethernet cable**.
+- Web administration (English and French), from a phone over the player's own **Wi-Fi hotspot** (scan the QR code shown on the TV, or browse to http://10.42.0.1), or from **any device on your local network** when the player is plugged in with an **Ethernet cable**.
 - **Updates from GitHub**: the interface announces a new version, shows what it contains and installs it, with self-test, health check and **automatic rollback**.
 - At power-up, and whenever there is no stand-alone video or USB key, the screen shows the logo, a QR code and the **player's IP address**; at power-up a 15 second countdown precedes the video.
 - Optional **administration password**, created in the web interface.
@@ -47,7 +47,7 @@ No command line is needed for a new player: a **ready-to-use SD card image** is 
 
 1. Download the image and write it to the card with Raspberry Pi Imager.
 2. Put the card in the Pi, plug in the TV and the power.
-3. Scan the QR codes shown on the TV with a phone.
+3. With a phone, scan the QR code shown on the TV, then the next one that appears.
 
 No network or account is needed. Details and other methods are in [Installation](#installation).
 
@@ -98,7 +98,7 @@ A one hour portrait 1080p video therefore takes about **3 h 30**: prepare it bef
 
 ### The USB key
 
-Copies are stored on the key, in the hidden `.c3vp-portrait` folder, and travel with it from one player to another. **Your files are never modified.** The key is writable only while preparing: **do not unplug it then**. Allow at most 1 MB per second of video; if the key is full or write protected (or a copy would exceed the FAT32 limit of 4 GB), the SD card takes over.
+Copies are stored on the key, in the hidden `.c3vp-portrait` folder, and travel with it from one player to another. **Your files are never modified.** The key is writable only while preparing: **do not unplug it then**. Allow about 1.2 MB per second of full screen video. On a FAT32 key a file cannot exceed 4 GB, about 55 minutes of full screen portrait video: use exFAT for longer ones. If the key is full, write protected or the copy too big for it, the SD card takes over.
 
 ### If your screen can rotate the picture itself
 
@@ -135,11 +135,11 @@ If the button does nothing in the small window that opens when joining the playe
 |---|---|
 | Board | Raspberry Pi 3B+ (see below) |
 | Power supply | Official 5.1 V 2.5 A for a Pi 3B+. A weak supply causes stutter. |
-| microSD card | 16 GB or more, class A1 |
+| microSD card | 8 GB minimum with the ready-to-use image, 16 GB or more recommended (portrait copies, updates), class A1 |
 | USB key | FAT32, exFAT or NTFS. Mounted read-only; only portrait mode writes to it, while preparing, in a hidden folder. |
 | TV or screen | HDMI input (sound goes through HDMI) |
 | Remote | Bluetooth HID (see below) |
-| Ethernet cable | For installation and online updates (the Wi-Fi is used by the hotspot) |
+| Ethernet cable | For online updates and the advanced installation methods (not needed with the ready-to-use image; the Wi-Fi is used by the hotspot) |
 
 ## Compatible Raspberry Pi models
 
@@ -201,7 +201,7 @@ No command line, no SSH key, no network needed.
 1. Download `tradeshow-video-player-X.Y.Z.img.xz` from the [releases page](https://github.com/jherard-fr/tradeshow-video-player/releases) (about 1 GB). A `.sha256` file lets you check the download.
 2. Open [Raspberry Pi Imager](https://www.raspberrypi.com/software/), choose your Pi, then **Use custom** and select the downloaded file, choose the card. If Imager offers **OS customisation, answer No**.
 3. Put the card in the Pi, plug in the TV and the power. The first start takes a few minutes and the Pi may restart by itself.
-4. The TV shows the logo, the **name of the player's Wi-Fi, its password and two QR codes**. With your phone, scan **1. Wi-Fi** to join the network, then **2. Interface** to open the administration (or browse to **http://10.42.0.1**).
+4. The TV shows the logo, the **name of the player's Wi-Fi, its password and a QR code**. Scan it with your phone to join the network; a few seconds later the TV shows a second code that opens the administration (or browse to **http://10.42.0.1**).
 
 Each player creates its own password on first start. **It disappears from the screen as soon as you choose a stand-alone video**, and comes back only if you remove that video to set the player up again. Change it in *Settings > Player Wi-Fi*.
 
@@ -217,7 +217,7 @@ Prepared from a computer with Python 3 and Git (the commands below were used on 
    `git clone https://github.com/jherard-fr/tradeshow-video-player.git`
    then `cd tradeshow-video-player`.
 2. Create an SSH key for maintenance if you do not have one: `ssh-keygen -t ed25519 -f $HOME/.ssh/c3vp_pi`
-3. Generate the files: `python tools/prepare_sd.py files card --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.8.0`
+3. Generate the files: `python tools/prepare_sd.py files card --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.8.1`
 4. Write **Raspberry Pi OS Lite (64-bit)** with the Raspberry Pi Imager command line (as administrator on Windows):
    `rpi-imager-cli.cmd --cloudinit-userdata card\user-data --cloudinit-networkconfig card\network-config image.img.xz \\.\PhysicalDriveN`
    Check the drive number carefully: the whole drive is erased.
@@ -240,7 +240,7 @@ sudo bash system/install.sh --ssid "Crystal-Trois-Player" --password "choose-a-p
 sudo reboot
 ```
 
-Without `--password` one is generated and printed at the end: write it down. `--band a` selects 5 GHz (untested).
+Without `--password` one is generated and printed at the end: write it down. `--band a` selects 5 GHz (untested). The Wi-Fi country already set on the Pi is kept (France if none); `--country GB` changes it. With the self-installing card (option A), a `wifi-country.txt` file on `bootfs` does the same.
 
 The script installs mpv, ffmpeg and the Python libraries from Debian packages, creates the `c3vp` system user and services, mounts USB keys automatically, sets up the hotspot and silences the boot screen.
 
@@ -263,7 +263,7 @@ On first boot the TV shows the logo screen; if the player is plugged in with a c
 
 | Situation | Behaviour |
 |---|---|
-| Power-up | Logo, QR code and IP address for 15 seconds with a countdown, then fade into the stand-alone video, looping forever. Any remote button cuts the countdown short. |
+| Power-up | Logo, QR code and IP address for 15 seconds with a countdown, then fade into the stand-alone video, looping forever. A button assigned to a video, the back-to-loop button or the Delete key cuts the countdown short. |
 | End of the stand-alone video | Fade to black, back to the start, fade in |
 | Video button | Fade to black, video, hold on the last frame, fade back to the loop |
 | Another video button during playback | Fade, new video |
@@ -333,7 +333,7 @@ Assignments are stored by file path: a new key with the same folder layout keeps
 - **Codecs**: anything ffmpeg decodes, but only H.264 is hardware accelerated here. HEVC (H.265), VP9, AV1 or 10 bit H.264 are decoded by the processor and will stutter in high definition. No 4K.
 - **Pictures**: `.jpg .jpeg .png .webp .bmp .gif .tif .tiff` (shown still)
 
-The interface labels each file **Smooth**, **To be tested** or **Risky**.
+The interface labels each file **Smooth**, **To be tested** or **May not play well**.
 
 ### Converting
 
@@ -349,7 +349,7 @@ Add `-r 30` (or `-r 25`) for a 50 or 60 fps source.
 
 ## Updates
 
-Plug an Ethernet cable into the player. It looks for a new release by itself (shortly after start-up, then every few hours); the interface then shows a banner. Open it to read **what the update contains**, and press **Install**. *Settings > Updates > Check* looks immediately.
+Plug an Ethernet cable into the player. It looks for a new release by itself (shortly after start-up, then every few hours); the interface then shows a banner. Open it to read **what the update contains**, and press **Install**. *Settings > Updates > Search* looks immediately.
 
 The new version is downloaded, self-tested, switched in and health checked. **If any step fails, the running version is kept or restored.** The three latest versions stay on the card, and a button rolls back manually.
 
@@ -371,7 +371,7 @@ A fork updates from its own repository by changing `REPO` in `c3vp/updater.py`.
 - Only a salted hash is stored. The interface uses plain HTTP: do not reuse a sensitive password, and keep the Wi-Fi password private.
 - **Forgotten password** (administration or Wi-Fi): power off, put the card in a computer and create an empty file named `c3vp-reset` on the `bootfs` partition (`c3vp-reset.txt` works too). At the next start the administration password is removed and the TV shows the Wi-Fi name and password once, during the start-up screen. The remote keeps working without any password.
 - Anyone who can take the card out can therefore reset the access: keep the player out of reach.
-- Updates install code that runs with administrator rights. Only follow a repository you trust.
+- Updates install code that runs with administrator rights. Only follow a repository you trust. **Installing from the USB key runs the archive with those rights without checking where it comes from**: only install an archive you downloaded yourself, never one found on someone else's key.
 - The player runs as an unprivileged user; the USB key is mounted read-only, except while videos are being prepared for a portrait screen.
 
 ## Troubleshooting

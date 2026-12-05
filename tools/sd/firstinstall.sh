@@ -30,8 +30,11 @@ fi
 
 PASS=$(tr -d '\r\n' < "$SRC/hotspot.txt")
 [[ ${#PASS} -ge 8 ]] || { echo "Mot de passe du hotspot absent"; exit 1; }
+# Pays du Wi-Fi : les deux lettres écrites dans wifi-country.txt, sinon celui
+# déjà réglé, sinon la France
+COUNTRY=$(tr -dc 'A-Za-z' < /boot/firmware/wifi-country.txt 2>/dev/null | head -c 2 || true)
 # Le mot de passe n'est pas recopié dans le journal
-bash "$WORK/system/install.sh" --password "$PASS" 2>&1 | sed -u "s/$PASS/********/g" \
+bash "$WORK/system/install.sh" --password "$PASS" ${COUNTRY:+--country "$COUNTRY"} 2>&1 | sed -u "s/$PASS/********/g" \
   || { echo "== Échec, nouvel essai dans une minute"; exit 1; }
 
 systemctl disable c3vp-firstinstall.service
