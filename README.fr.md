@@ -195,11 +195,13 @@ Elle sert à administrer le lecteur par le réseau câblé. Elle est écrite au 
 
 | Onglet | Usage |
 |---|---|
-| **En direct** | Lecture en cours, pause, retour à la boucle, **télécommande virtuelle**, vidéo stand alone |
+| **En direct** | Lecture en cours, pause, retour à la boucle, **télécommande virtuelle**, vidéo stand alone (avec un bouton pour la retirer) |
 | **Boutons** | Affectations : libellé, son coupé, retrait ; boutons pause et retour |
 | **Clé USB** | Relire la clé (les nouveaux fichiers sont signalés), choisir la vidéo stand alone, affecter |
 | **Réglages** | Fondu, pause de fin, volume, mode image, Bluetooth, Wi-Fi, mot de passe d'administration, mises à jour, réglages avancés et diagnostic, redémarrage et extinction |
 | **À propos** | Présentation du projet |
+
+À la première lecture d'une clé, chaque fichier est analysé et reçoit une vignette : une animation montre l'avancement et les commandes patientent. Cela n'a lieu qu'une fois par fichier.
 
 Les affectations sont enregistrées par chemin de fichier : une nouvelle clé avec la même arborescence les conserve. Un fichier introuvable est signalé en rouge.
 

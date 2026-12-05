@@ -6,6 +6,10 @@
 const I18N = /*JSON*/{
  "ui": {
   "Connexion au lecteur": "Connection to the player",
+  "Les commandes reviennent dès que c'est terminé. La télécommande reste utilisable.": "Controls come back as soon as this is done. The remote keeps working.",
+  "Analyse de la clé : {done} sur {total} fichiers": "Analysing the key: {done} of {total} files",
+  "Retirer la vidéo stand alone": "Remove the stand-alone video",
+  "Retirer la vidéo stand alone ? L'écran au logo la remplacera.": "Remove the stand-alone video? The logo screen will replace it.",
   "Recherche de la télécommande...": "Looking for the remote...",
   "Connexion...": "Connecting...",
   "Appairage incomplet : remettez la télécommande en mode appairage et réessayez": "Pairing incomplete: put the remote back in pairing mode and try again",

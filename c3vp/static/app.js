@@ -76,6 +76,7 @@ function renderAll() {
   renderSettings();
   renderInputs();
   renderUpdateNotice();
+  renderWorking();
   $("#foot").textContent = "Tradeshow Video Player - v" + S.version;
 }
 
@@ -84,6 +85,18 @@ function renderUpdateNotice() {
   $("#updBanner").hidden = !u.available;
   $("#updBadge").hidden = !u.available;
   if (u.available) $("#updBannerText").textContent = t("Mise à jour {version} disponible", { version: u.latest });
+}
+
+function renderWorking() {
+  const m = S.media || {};
+  const busy = !!(m.busy && S.status.usb);
+  $("#working").hidden = !busy;
+  document.body.classList.toggle("is-working", busy);
+  if (!busy) return;
+  const p = m.progress;
+  $("#workingText").textContent = p && p.total
+    ? t("Analyse de la clé : {done} sur {total} fichiers", { done: Math.min(p.done + 1, p.total), total: p.total })
+    : t("Lecture de la clé en cours...");
 }
 
 function renderNow() {
@@ -163,7 +176,12 @@ function renderStandalone() {
   } else {
     el.innerHTML = `<img src="${thumb(sa.path)}" alt="" onerror="this.style.visibility='hidden'">
       <div class="grow"><b>${esc(base(sa.path))}</b><small class="muted">${esc(sa.path)}</small></div>
-      <button class="icon-btn${sa.mute ? " is-on" : ""}" id="saMute" title="${sa.mute ? t("Son coupé") : t("Son actif")}">${sa.mute ? ICON.mute : ICON.sound}</button>`;
+      <button class="icon-btn${sa.mute ? " is-on" : ""}" id="saMute" title="${sa.mute ? t("Son coupé") : t("Son actif")}">${sa.mute ? ICON.mute : ICON.sound}</button>
+      <button class="icon-btn" id="saRemove" title="${t("Retirer la vidéo stand alone")}" aria-label="${t("Retirer la vidéo stand alone")}">${ICON.trash}</button>`;
+    $("#saRemove").onclick = () => {
+      if (!confirm(t("Retirer la vidéo stand alone ? L'écran au logo la remplacera."))) return;
+      api("PUT", "/api/standalone", { path: null }).then(setState).catch((e) => toast(e.message, "err"));
+    };
     $("#saMute").onclick = () => api("PUT", "/api/standalone", { path: sa.path, mute: !sa.mute }).then(setState).catch((e) => toast(e.message, "err"));
   }
   $$("[data-go-to]", el).forEach((b) => (b.onclick = () => go(b.dataset.goTo)));
@@ -570,9 +588,10 @@ function connect() {
     const usbChanged = S.status.usb !== d.status.usb;
     const busyEnded = S.media.busy && !d.busy;
     const newUpdate = d.update && d.update.latest !== S.update?.latest;
-    S.status = d.status; S.remotes = d.remotes; S.media.busy = d.busy; S.update = d.update;
+    S.status = d.status; S.remotes = d.remotes; S.media.busy = d.busy; S.media.progress = d.progress; S.update = d.update;
     renderUpdateNotice();
     renderPairing(d.status.pairing);
+    renderWorking();
     if (newUpdate && $('.view[data-view="settings"]').classList.contains("is-active")) loadUpd();
     if (d.status.volume !== undefined) S.settings.volume = d.status.volume;
     renderNow(); renderPads(); renderInputs(); renderSettings();

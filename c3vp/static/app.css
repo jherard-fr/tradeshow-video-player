@@ -261,6 +261,13 @@ details.advanced .form{margin-top:16px}
 .login{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:20px;background:rgba(5,8,7,.96)}
 .login[hidden]{display:none}
 .login__card{width:min(380px,100%)}
+.working{display:grid;justify-items:center;gap:8px;margin:0 0 14px;padding:14px 16px;border-radius:16px;border:1px solid var(--emerald);background:rgba(23,176,118,.12);text-align:center}
+.working[hidden]{display:none}
+.working__dots{display:flex;gap:9px}
+.working__dots i{width:10px;height:10px;border-radius:50%;background:var(--emerald);opacity:.18;animation:chase 1.05s linear infinite}
+.working__dots i:nth-child(2){animation-delay:.15s}.working__dots i:nth-child(3){animation-delay:.3s}.working__dots i:nth-child(4){animation-delay:.45s}.working__dots i:nth-child(5){animation-delay:.6s}.working__dots i:nth-child(6){animation-delay:.75s}.working__dots i:nth-child(7){animation-delay:.9s}
+@keyframes chase{0%{opacity:1;transform:scale(1.25)}35%{opacity:.5;transform:scale(1)}70%,100%{opacity:.18}}
+body.is-working .transport,body.is-working #pads,body.is-working #standaloneCard,body.is-working #videos,body.is-working #images,body.is-working .view[data-view="buttons"]{opacity:.4;pointer-events:none;transition:opacity .3s}
 .upd-info{display:grid;gap:10px}
 .upd-info .notes{white-space:pre-wrap;font-size:13px;color:var(--mist);max-height:260px;overflow:auto;padding:10px 12px;border-radius:12px;background:rgba(5,8,7,.5)}
 .upd-new{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}

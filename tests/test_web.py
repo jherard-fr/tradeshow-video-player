@@ -9,6 +9,7 @@ import tempfile
 import time
 import unittest
 import urllib.request
+from unittest import mock
 from pathlib import Path
 
 from c3vp.config import Store
@@ -67,6 +68,36 @@ class PortalTest(unittest.TestCase):
         self.assertEqual(connectivity_answer("/generate_204").status_code, 204)
         self.assertEqual(connectivity_answer("/connecttest.txt").body, b"Microsoft Connect Test")
         self.assertIsNone(connectivity_answer("/"))
+
+
+@unittest.skipUnless(HAVE_HTTPX, "httpx absent")
+class ScanProgressTest(unittest.IsolatedAsyncioTestCase):
+    async def test_scan_reports_progress_then_clears_it(self):
+        from c3vp import media
+        from c3vp.web import create_app
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for name in ("a.mp4", "b.mp4", "c.png"):
+                (root / name).write_bytes(b"x")
+            engine = Engine(Store(root / "state.json"), FakePlayer(), root)
+            engine.usb = True
+            app = create_app(engine.store, engine)
+            seen = []
+            listing = {"videos": [{"path": "a.mp4", "name": "a.mp4"}, {"path": "b.mp4", "name": "b.mp4"}],
+                       "images": [{"path": "c.png", "name": "c.png"}]}
+            with mock.patch.object(media, "scan", return_value=listing), \
+                    mock.patch.object(media, "thumbnail", return_value=None), \
+                    mock.patch.object(media.Prober, "probe", return_value={"ok": True}):
+                original = engine.notify
+
+                def spy():
+                    seen.append(app.state.progress())
+                    original()
+
+                engine.notify = spy
+                await app.state.do_scan()
+            self.assertIn({"done": 2, "total": 3}, seen)
+            self.assertIsNone(seen[-1])
 
 
 @unittest.skipIf(sys.platform == "win32", "signaux POSIX")

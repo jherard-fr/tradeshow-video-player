@@ -199,11 +199,13 @@ You need it to administer the player over the wired network. It is written at th
 
 | Tab | Use |
 |---|---|
-| **Live** | What is playing, pause, back to loop, **virtual remote**, current stand-alone video |
+| **Live** | What is playing, pause, back to loop, **virtual remote**, current stand-alone video (with a button to remove it) |
 | **Buttons** | Assignments: label, mute, remove; add pause and back buttons |
 | **USB key** | Re-read the key (new files are highlighted), choose the stand-alone video, assign buttons |
 | **Settings** | Fade, end hold, volume, picture mode, Bluetooth, Wi-Fi, administration password, updates, advanced settings and diagnostics, restart and shutdown |
 | **About** | About the project |
+
+The first time a key is read, each file is analysed and gets a thumbnail: an animation shows the progress and the controls wait. This happens once per file.
 
 Assignments are stored by file path: a new key with the same folder layout keeps them. A missing file is shown in red.
 

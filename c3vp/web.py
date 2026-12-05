@@ -70,7 +70,7 @@ def connectivity_answer(path: str) -> Response | None:
 def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = None) -> FastAPI:
     app = FastAPI(title="Tradeshow Video Player", version=__version__, docs_url=None, redoc_url=None)
     prober = media.Prober()
-    scan_state: dict = {"videos": [], "images": [], "at": None, "busy": False}
+    scan_state: dict = {"videos": [], "images": [], "at": None, "busy": False, "progress": None}
     update_cache: dict = {}
     thumb_lock = asyncio.Semaphore(1)
     auth = Auth(store.path.parent / "auth.json")
@@ -103,23 +103,37 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
                 idx.setdefault(b["target"], []).append(b)
         return idx
 
+    scan_lock = asyncio.Lock()
+
     async def do_scan() -> dict:
+        """Lit la clé et prépare analyses et vignettes : fait une fois par
+        fichier, puis relu depuis le cache. L'avancement est publié pour que
+        l'interface fasse patienter."""
         scan_state["busy"] = True
         engine.notify()
-        try:
-            known_before = set(store.data["known_files"])
-            listing = await asyncio.to_thread(media.scan, engine.root)
-            for v in listing["videos"]:
-                v["probe"] = await asyncio.to_thread(prober.probe, v["path"], engine.root)
-            for item in listing["videos"] + listing["images"]:
-                item["new"] = item["path"] not in known_before
-            store.remember_files([i["path"] for i in listing["videos"] + listing["images"]])
-            scan_state.update(listing, at=time.time())
-            asyncio.create_task(engine.prepare_overlays())
-            return listing
-        finally:
-            scan_state["busy"] = False
-            engine.notify()
+        async with scan_lock:
+            scan_state["busy"] = True
+            try:
+                known_before = set(store.data["known_files"])
+                listing = await asyncio.to_thread(media.scan, engine.root)
+                items = listing["videos"] + listing["images"]
+                for done, item in enumerate(items):
+                    scan_state["progress"] = {"done": done, "total": len(items)}
+                    engine.notify()
+                    if done < len(listing["videos"]):
+                        item["probe"] = await asyncio.to_thread(prober.probe, item["path"], engine.root)
+                    async with thumb_lock:
+                        await asyncio.to_thread(media.thumbnail, item["path"], engine.root)
+                for item in items:
+                    item["new"] = item["path"] not in known_before
+                store.remember_files([i["path"] for i in items])
+                scan_state.update(listing, at=time.time())
+                asyncio.create_task(engine.prepare_overlays())
+                return listing
+            finally:
+                scan_state["busy"] = False
+                scan_state["progress"] = None
+                engine.notify()
 
     def full_state() -> dict:
         present = {i["path"] for i in scan_state["videos"] + scan_state["images"]}
@@ -148,6 +162,7 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
             "bindings": bindings,
             "media": {"videos": decorate(scan_state["videos"]), "images": decorate(scan_state["images"]),
                       "scanned_at": scan_state["at"], "busy": scan_state["busy"],
+                      "progress": scan_state["progress"],
                       "label": media.usb_label(engine.root) if engine.usb else None},
             "remotes": remotes.describe() if remotes else [],
             "remote_support": bool(remotes and remotes.available),
@@ -242,6 +257,7 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
             await asyncio.sleep(delay)
 
     app.state.watch_updates = watch_updates
+    app.state.progress = lambda: dict(scan_state["progress"]) if scan_state["progress"] else None
 
     # ---------- lecture de l'état ----------
     @app.get("/api/state")
@@ -274,6 +290,7 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
                     try:
                         await asyncio.wait_for(queue.get(), 15)
                         payload = {"status": engine.status(), "busy": scan_state["busy"],
+                                   "progress": scan_state["progress"],
                                    "update": update_notice(),
                                    "remotes": remotes.describe() if remotes else []}
                         yield f"data: {json.dumps(payload)}\n\n"

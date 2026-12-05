@@ -27,6 +27,11 @@
 </header>
 
 <main id="app">
+  <div class="working" id="working" role="status" hidden>
+    <div class="working__dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+    <b id="workingText"></b>
+    <small class="muted">Les commandes reviennent dès que c'est terminé. La télécommande reste utilisable.</small>
+  </div>
   <button type="button" class="upd-banner" id="updBanner" hidden><span class="upd-banner__t" id="updBannerText"></span><span class="upd-banner__go">Voir le détail</span></button>
   <!-- ===================== EN DIRECT ===================== -->
   <section class="view is-active" data-view="live">
