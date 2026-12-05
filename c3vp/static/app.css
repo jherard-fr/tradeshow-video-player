@@ -321,3 +321,13 @@ body.is-locked{overflow:hidden}
 .lock--report{z-index:70}
 .lock--report h2{color:#f09a8f}
 .lock--report .lock__list li{gap:3px;overflow-wrap:anywhere}
+/* Réglages : rubriques repliées par défaut */
+.view[data-view="settings"]>.fold{margin:10px 0 0;padding:14px 16px;border:1px solid var(--line);border-radius:14px;background:rgba(255,255,255,.03);cursor:pointer;align-items:center}
+.view[data-view="settings"]>.fold h2{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0;font-size:17px}
+.fold h2::after{content:"";flex:none;width:8px;height:8px;border-right:2px solid var(--emerald);border-bottom:2px solid var(--emerald);transform:rotate(45deg);transition:transform .25s}
+.fold.is-open h2::after{transform:rotate(225deg)}
+.fold h2{width:100%}
+.fold>div{flex:1}
+.fold:not(.is-open) p,.fold:not(.is-open) .btn{display:none}
+.fold__body{padding-top:10px}
+.fold__body[hidden]{display:none}

@@ -25,12 +25,96 @@ BOX_W, BOX_H = 1080, 1920       # écran vu par le public
 RESERVE = 1_000_000_000         # place toujours laissée libre (mises à jour...)
 STALL_S = 180                   # sans progression : conversion abandonnée
 HW_ENCODER_DEVICE = Path("/dev/video11")
+KEY_FOLDER = ".c3vp-portrait"   # dossier caché des copies, sur la clé USB
+KEY_RESERVE = 50_000_000
+FAT_LIMIT = 4_000_000_000       # taille maximale d'un fichier en FAT32
+SAMPLE = 65536
 
 
-def output_name(full: Path, turn: int) -> str:
+_signatures: dict[tuple, str] = {}
+
+
+def signature(full: Path) -> str:
+    """Empreinte rapide d'un fichier : taille, début et fin. La date n'entre
+    pas en compte : en FAT elle change d'un fuseau horaire à l'autre, et les
+    copies doivent suivre la clé d'un lecteur à l'autre."""
     st = full.stat()
-    key = f"{full}|{st.st_size}|{int(st.st_mtime)}|{turn}|{RECIPE}"
+    key = (str(full), st.st_size, st.st_mtime_ns)
+    if key not in _signatures:
+        digest = hashlib.sha1(str(st.st_size).encode())
+        with open(full, "rb") as f:
+            digest.update(f.read(SAMPLE))
+            if st.st_size > SAMPLE:
+                f.seek(-SAMPLE, os.SEEK_END)
+                digest.update(f.read(SAMPLE))
+        _signatures[key] = digest.hexdigest()
+    return _signatures[key]
+
+
+def output_name(rel: str, full: Path, turn: int) -> str:
+    key = f"{rel}|{signature(full)}|{turn}|{RECIPE}"
     return hashlib.sha1(key.encode()).hexdigest()[:20] + ".mp4"
+
+
+class KeyWriter:
+    """La clé USB reste en lecture seule ; l'écriture n'est ouverte que le
+    temps d'une préparation."""
+
+    def __init__(self, root: Path):
+        self.root = root
+        self.folder = root / KEY_FOLDER
+        self.opened = False
+
+    async def _unit(self, mode: str) -> bool:
+        if not sys.platform.startswith("linux"):
+            return True                       # poste de développement
+        proc = await asyncio.create_subprocess_exec(
+            "systemctl", "start", f"c3vp-usb-{mode}.service",
+            stdout=asyncio.subprocess.DEVNULL, stderr=asyncio.subprocess.DEVNULL)
+        return await asyncio.wait_for(proc.wait(), 60) == 0
+
+    async def open(self) -> bool:
+        """Vrai si le dossier des copies est prêt à recevoir un fichier."""
+        try:
+            if not self.opened:
+                self.opened = True
+                await self._unit("rw")
+            self.folder.mkdir(exist_ok=True)
+            probe = self.folder / ".essai"
+            probe.write_bytes(b"ok")
+            probe.unlink()
+            for part in self.folder.glob("*.part"):      # restes d'une coupure
+                part.unlink(missing_ok=True)
+            return True
+        except (OSError, asyncio.TimeoutError) as e:
+            log.warning("écriture impossible sur la clé (%s) : copie sur la carte", e)
+            return False
+
+    async def close(self):
+        if not self.opened:
+            return
+        self.opened = False
+        try:
+            if not await self._unit("ro"):
+                log.error("la clé n'a pas pu être remise en lecture seule")
+        except (OSError, asyncio.TimeoutError) as e:
+            log.error("remise en lecture seule de la clé impossible : %s", e)
+
+    def fits(self, need: int) -> bool:
+        if need > FAT_LIMIT and self.filesystem() == "vfat":
+            return False
+        return shutil.disk_usage(self.folder).free > need + KEY_RESERVE
+
+    def filesystem(self) -> str:
+        try:
+            with open("/proc/mounts", encoding="utf-8") as f:
+                for line in f:
+                    parts = line.split()
+                    if len(parts) > 2 and parts[1] == str(self.root):
+                        return parts[2]
+        except OSError:
+            pass
+        return ""
 
 
 def fitted_size(width: int, height: int) -> tuple[int, int]:
@@ -117,8 +201,10 @@ class Rotator:
     """File d'attente des conversions : une seule à la fois."""
 
     def __init__(self, out_dir: Path, on_change: Callable[[], None] | None = None,
-                 on_failure: Callable[[str, str, str], None] | None = None):
-        self.out_dir = out_dir
+                 on_failure: Callable[[str, str, str], None] | None = None,
+                 root: Path | None = None):
+        self.out_dir = out_dir                        # secours : la carte SD
+        self.key = KeyWriter(root) if root else None
         self.on_change = on_change or (lambda: None)
         self.on_failure = on_failure or (lambda rel, reason, detail: None)
         self.turn = 0
@@ -133,19 +219,23 @@ class Rotator:
         for part in out_dir.glob("*.part"):           # restes d'une coupure de courant
             part.unlink(missing_ok=True)
 
-    def ready(self, full: Path, turn: int) -> Path | None:
+    def _find(self, name: str) -> Path | None:
+        """La copie, sur la clé de préférence, sinon sur la carte."""
+        folders = ([self.key.folder] if self.key else []) + [self.out_dir]
+        return next((d / name for d in folders if (d / name).is_file()), None)
+
+    def ready(self, rel: str, full: Path, turn: int) -> Path | None:
         try:
-            out = self.out_dir / output_name(full, turn)
+            return self._find(output_name(rel, full, turn))
         except OSError:
             return None
-        return out if out.is_file() else None
 
     def sync(self, wanted: list[tuple[str, Path]], turn: int):
         """Liste des vidéos utilisées, la plus urgente d'abord."""
         jobs = []
         for rel, full in wanted if turn else []:
             try:
-                jobs.append((rel, full, output_name(full, turn)))
+                jobs.append((rel, full, output_name(rel, full, turn)))
             except OSError:
                 continue
         names = [j[2] for j in jobs]
@@ -161,8 +251,7 @@ class Rotator:
 
     def pending(self) -> list:
         """Copies encore à fabriquer (hors échecs)."""
-        return [j for j in self.jobs if j[2] not in self.failed
-                and not (self.out_dir / j[2]).is_file()]
+        return [j for j in self.jobs if j[2] not in self.failed and not self._find(j[2])]
 
     def state(self) -> dict | None:
         """Ce que l'interface doit montrer ; None quand tout est prêt."""
@@ -208,8 +297,7 @@ class Rotator:
             self.weights[name] = weight or 1.0
 
     def _next(self):
-        return next((j for j in self.jobs if j[2] not in self.failed
-                     and not (self.out_dir / j[2]).is_file()), None)
+        return next(iter(self.pending()), None)
 
     def _cancel(self):
         if self._task and not self._task.done():
@@ -223,11 +311,22 @@ class Rotator:
         self._cancel()
         if self._stopping:
             await asyncio.wait(set(self._stopping))
+        if self.key:
+            await self.key.close()
 
     async def _work(self):
         me = asyncio.current_task()
         if self._stopping:              # un seul encodage à la fois
             await asyncio.wait(set(self._stopping))
+        try:
+            await self._run_jobs(me)
+        finally:                    # fin, annulation ou erreur : clé refermée
+            if self.key:
+                await self.key.close()
+            if self._task is me:
+                self.on_change()
+
+    async def _run_jobs(self, me):
         await self._weigh()
         while job := self._next():
             await self._weigh()               # vidéos ajoutées entre-temps
@@ -253,23 +352,37 @@ class Rotator:
                 self.active = None
                 self.on_change()
 
-    def _make_room(self, need: int):
+    def _make_room(self, folder: Path, need: int, reserve: int):
         """Efface les copies les plus anciennes qui ne servent plus."""
         keep = {j[2] for j in self.jobs}
-        spare = sorted((p for p in self.out_dir.glob("*.mp4") if p.name not in keep),
+        spare = sorted((p for p in folder.glob("*.mp4") if p.name not in keep),
                        key=lambda p: p.stat().st_mtime)
-        while shutil.disk_usage(self.out_dir).free < need + RESERVE:
+        while shutil.disk_usage(folder).free < need + reserve:
             if not spare:
                 raise OSError(28, "place insuffisante")
             spare.pop(0).unlink(missing_ok=True)
 
     async def _convert(self, src: Path, dst: Path, turn: int):
-        self.out_dir.mkdir(parents=True, exist_ok=True)
+        """dst : copie prévue sur la carte ; la clé est préférée."""
         info = await asyncio.to_thread(inspect, src)
         if not info["width"]:
             raise ConversionError("aucun flux vidéo", "unreadable")
         rate = video_bitrate(info["width"], info["height"])
-        self._make_room(int(info["duration"] * (rate + 200_000) / 8 * 1.15))
+        need = int(info["duration"] * (rate + 200_000) / 8 * 1.15)
+        if self.key and await self.key.open():
+            try:
+                if need > FAT_LIMIT and self.key.filesystem() == "vfat":
+                    raise OSError(28, "fichier trop grand pour la clé")
+                self._make_room(self.key.folder, need, KEY_RESERVE)
+                await self._produce(src, self.key.folder / dst.name, turn, info)
+                return
+            except OSError as e:
+                log.warning("copie impossible sur la clé (%s) : copie sur la carte", e)
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        self._make_room(self.out_dir, need, RESERVE)
+        await self._produce(src, dst, turn, info)
+
+    async def _produce(self, src: Path, dst: Path, turn: int, info: dict):
         part = dst.with_suffix(".part")
         hardware = sys.platform.startswith("linux") and HW_ENCODER_DEVICE.exists()
         try:
@@ -288,7 +401,10 @@ class Rotator:
                 os.fsync(f.fileno())
             os.replace(part, dst)
         finally:
-            part.unlink(missing_ok=True)
+            try:
+                part.unlink(missing_ok=True)
+            except OSError:                   # clé retirée pendant l'écriture
+                pass
 
     async def _ffmpeg(self, args: list[str], duration: float):
         proc = await asyncio.create_subprocess_exec(

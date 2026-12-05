@@ -235,7 +235,6 @@ const I18N = /*JSON*/{
   "Conversion impossible de {file}": "Could not convert {file}",
   "En portrait, le lecteur prépare lui-même une copie pivotée de chaque vidéo affectée, une seule fois : comptez trois à quatre fois sa durée en 1080p. Pendant la préparation, le lecteur est indisponible.": "In portrait, the player prepares a rotated copy of each assigned video by itself, only once: allow three to four times its duration in 1080p. The player is unavailable while preparing.",
   "Vidéos non préparées pour le portrait": "Videos not prepared for portrait",
-  "Le lecteur est indisponible jusqu'à la fin. Vous pouvez fermer cette page : le travail continue.": "The player is unavailable until this is done. You can close this page: the work goes on.",
   "La TV doit montrer le logo à l'endroit. S'il est à l'envers, inversez le sens.": "The TV must show the logo upright. If it is upside down, flip the direction.",
   "Inverser le sens": "Flip direction",
   "Annuler et revenir en paysage": "Cancel and go back to landscape",
@@ -257,7 +256,9 @@ const I18N = /*JSON*/{
   "La conversion n'avançait plus": "The conversion stopped progressing",
   "La copie pivotée est incomplète": "The rotated copy is incomplete",
   "Fichier illisible": "Unreadable file",
-  "La conversion a échoué": "The conversion failed"
+  "La conversion a échoué": "The conversion failed",
+  "Le lecteur est indisponible jusqu'à la fin. Ne retirez pas la clé USB. Vous pouvez fermer cette page : le travail continue.": "The player is unavailable until this is done. Do not unplug the USB key. You can close this page: the work goes on.",
+  "Les copies sont rangées sur la clé USB, dans le dossier caché .c3vp-portrait. Vos fichiers ne sont jamais modifiés.": "The copies are stored on the USB key, in the hidden .c3vp-portrait folder. Your files are never modified."
  },
  "server": {
   "JSON invalide": "Invalid JSON",

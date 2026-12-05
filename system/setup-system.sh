@@ -43,6 +43,8 @@ install -d -m 755 "$MOUNT" /usr/local/lib/c3vp /opt/c3vp/releases
 install -m 755 "$SRC/usb-mount.sh" /usr/local/lib/c3vp/usb-mount.sh
 install -m 644 "$SRC/99-c3vp-usb.rules" /etc/udev/rules.d/99-c3vp-usb.rules
 udevadm control --reload || true
+install -m 755 "$SRC/usb-write.sh" /usr/local/lib/c3vp/usb-write.sh
+install -m 644 "$SRC/c3vp-usb-rw.service" "$SRC/c3vp-usb-ro.service" /etc/systemd/system/
 
 # --- remise à zéro de l'accès (fichier posé sur la partition de démarrage)
 install -m 755 "$SRC/reset-access.sh" /usr/local/lib/c3vp/reset-access.sh

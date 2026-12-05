@@ -128,6 +128,51 @@ class ConverterTest(unittest.TestCase):
             self.assertEqual((w % 32, h <= 1080, h % 16 if h < 1080 else 0), (0, True, 0), (size, w, h))
             self.assertLessEqual(w, 1920)
 
+    def test_copies_go_to_the_key_and_follow_it(self):
+        with tempfile.TemporaryDirectory() as td:
+            key = Path(td) / "usb"
+            key.mkdir()
+            (key / "a.mp4").write_bytes(b"contenu")
+            job = rotator.Rotator(Path(td) / "sd", root=key)
+            written = []
+
+            async def produce(src, dst, turn, info):
+                written.append(dst)
+                dst.write_bytes(b"copie")
+
+            job._produce = produce
+            info = {"width": 1080, "height": 1920, "duration": 5.0}
+            with mock.patch("c3vp.rotator.inspect", return_value=info), \
+                    mock.patch.object(rotator.KeyWriter, "_unit", mock.AsyncMock(return_value=True)) as unit:
+                async def run():
+                    job.sync([("a.mp4", key / "a.mp4")], RIGHT)
+                    await job._task
+                asyncio.run(run())
+            self.assertEqual(written[0].parent, key / ".c3vp-portrait")
+            self.assertEqual([c.args[0] for c in unit.call_args_list], ["rw", "ro"])   # refermée
+            # même clé, autre date, autre lecteur : la copie est reconnue
+            os.utime(key / "a.mp4", (1000, 1000))
+            other = rotator.Rotator(Path(td) / "sd2", root=key)
+            self.assertEqual(other.ready("a.mp4", key / "a.mp4", RIGHT), written[0])
+            (key / "a.mp4").write_bytes(b"autre contenu")
+            self.assertIsNone(other.ready("a.mp4", key / "a.mp4", RIGHT))
+
+    def test_card_is_the_fallback_when_the_key_cannot_be_written(self):
+        with tempfile.TemporaryDirectory() as td:
+            job = rotator.Rotator(Path(td) / "sd", root=Path(td) / "absente" / "usb")
+            written = []
+
+            async def produce(src, dst, turn, info):
+                written.append(dst)
+
+            job._produce = produce
+            info = {"width": 1080, "height": 1920, "duration": 5.0}
+            with mock.patch("c3vp.rotator.inspect", return_value=info), \
+                    mock.patch("c3vp.rotator.RESERVE", 0), \
+                    mock.patch.object(rotator.KeyWriter, "_unit", mock.AsyncMock(return_value=False)):
+                asyncio.run(job._convert(Path(td) / "a.mp4", job.out_dir / "x.mp4", RIGHT))
+            self.assertEqual(written, [job.out_dir / "x.mp4"])
+
     def test_never_asks_for_the_hardware_decoder(self):
         for hardware in (True, False):
             args = rotator.command(Path("a.mp4"), Path("b.part"), RIGHT, {"width": 1080, "height": 1920}, hardware)
@@ -168,8 +213,8 @@ class FakeRotator(rotator.Rotator):
         await self.gate.wait()
         if self.broken:
             raise rotator.ConversionError("illisible")
-        self.out_dir.mkdir(parents=True, exist_ok=True)
-        dst.write_bytes(b"copie")
+        self.key.folder.mkdir(exist_ok=True)
+        (self.key.folder / dst.name).write_bytes(b"copie")
 
 
 class PortraitEngineTest(unittest.IsolatedAsyncioTestCase):
@@ -228,12 +273,12 @@ class PortraitEngineTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(self.engine.mode, "preparing")
         self.rot.gate.set()
         await self.until(lambda: self.engine.mode == "standalone")
-        self.assertIn("rotated", self.player.current)
+        self.assertIn(".c3vp-portrait", self.player.current)
         self.assertFalse(self.engine.status()["preparing"])
         self.assertIsNone(self.engine.status()["conversion"])
         await self.engine.key_down(2)
         await self.until(lambda: self.engine.mode == "manual")
-        self.assertIn("rotated", self.player.current)
+        self.assertIn(".c3vp-portrait", self.player.current)
 
     async def test_round_trips_use_the_originals_and_the_matching_copies(self):
         original = lambda: str(self.engine.root.resolve() / "boucle.mp4")
@@ -243,7 +288,7 @@ class PortraitEngineTest(unittest.IsolatedAsyncioTestCase):
             await self.engine.apply_orientation()
 
         self.rot.gate.set()
-        await self.until(lambda: self.engine.mode == "standalone" and "rotated" in self.player.current)
+        await self.until(lambda: self.engine.mode == "standalone" and ".c3vp-portrait" in self.player.current)
         right = self.player.current
         await switch("landscape")
         await self.until(lambda: self.player.current == original())
@@ -252,7 +297,7 @@ class PortraitEngineTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.rot.started), 2)
         await switch("portrait_left")                       # autre sens : depuis l'original
         await self.until(lambda: self.engine.mode == "standalone" and len(self.rot.started) == 4
-                         and "rotated" in self.player.current and self.player.current != right)
+                         and ".c3vp-portrait" in self.player.current and self.player.current != right)
         self.assertEqual(self.rot.sources, {original(), str(self.engine.root.resolve() / "film.mp4")})
         await switch("portrait_right")
         (self.engine.root / "boucle.mp4").write_bytes(b"nouvelle version")   # remplacé sur la clé

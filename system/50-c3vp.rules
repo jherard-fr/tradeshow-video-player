@@ -4,7 +4,9 @@ polkit.addRule(function (action, subject) {
 
   // Lancer l'installation d'une mise à jour (et rien d'autre côté systemd)
   if (action.id === "org.freedesktop.systemd1.manage-units") {
-    if (action.lookup("unit") === "c3vp-update.service" && action.lookup("verb") === "start") {
+    var unit = action.lookup("unit");
+    if (action.lookup("verb") === "start" && (unit === "c3vp-update.service" ||
+        unit === "c3vp-usb-rw.service" || unit === "c3vp-usb-ro.service")) {
       return polkit.Result.YES;
     }
     return polkit.Result.NOT_HANDLED;

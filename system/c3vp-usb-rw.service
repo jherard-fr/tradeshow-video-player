@@ -1,0 +1,8 @@
+[Unit]
+Description=Tradeshow Video Player - ouverture de l'écriture sur la clé USB
+# Lancé à la demande par le lecteur (autorisé par polkit)
+
+[Service]
+Type=oneshot
+User=root
+ExecStart=/usr/local/lib/c3vp/usb-write.sh rw

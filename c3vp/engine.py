@@ -69,7 +69,7 @@ class Engine:
         self._address_task: asyncio.Task | None = None
         self._rotation_task: asyncio.Task | None = None
         self.rotator = Rotator(store.path.parent / "rotated", on_change=self.notify,
-                               on_failure=self.add_report)
+                               on_failure=self.add_report, root=media_root)
         self.health = system.Health()
         self.load: dict | None = None            # charge et température pendant la préparation
         self._report_path = store.path.parent / "report.json"
@@ -146,7 +146,7 @@ class Engine:
         """Copie pivotée si elle est prête ; sinon l'original (couché)."""
         full = self._abs(rel)
         if full and self.turn:
-            return str(self.rotator.ready(full, self.turn) or full)
+            return str(self.rotator.ready(rel, full, self.turn) or full)
         return str(full)
 
     def sync_rotation(self):

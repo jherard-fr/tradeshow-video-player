@@ -41,7 +41,7 @@ Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player
 | Board | Raspberry Pi 3B+ (see below) |
 | Power supply | Official 5.1 V 2.5 A for a Pi 3B+. A weak supply causes stutter. |
 | microSD card | 16 GB or more, class A1 |
-| USB key | FAT32, exFAT or NTFS. Mounted read-only: nothing is ever written to it. |
+| USB key | FAT32, exFAT or NTFS. Mounted read-only; only portrait mode writes to it, while preparing, in a hidden folder. |
 | TV or screen | HDMI input (sound goes through HDMI) |
 | Remote | Bluetooth HID (see below) |
 | Ethernet cable | For installation and online updates (the Wi-Fi is used by the hotspot) |
@@ -256,7 +256,7 @@ Add `-r 30` (or `-r 25`) for a 50 or 60 fps source.
 
 In *Settings > Screen orientation*, pick the direction the TV is turned. The logo screen comes back for a few seconds: if it is upside down, pick the other direction.
 
-The Pi 3B+ cannot turn its video output by a quarter turn. The logo, QR codes, countdown and pictures are therefore drawn rotated, and **each assigned video** (loop and buttons) is copied once, rotated, to the SD card, in the background, while playback goes on. Measured on a Pi 3B+: about 3.5 times the video duration at 1080p, 1.1 times at 720p, and at most 1 MB per second of video. While preparing, the player is unavailable: the TV and the interface show progress per video and overall; you can cancel by going back to landscape. Files on the USB key are never modified. A heatsink helps with long conversions. Processor load and temperature are shown; an error or a stall (3 minutes without progress) produces a report, shown for 10 seconds on the TV and kept in the setup page until you acknowledge it.
+The Pi 3B+ cannot turn its video output by a quarter turn. The logo, QR codes, countdown and pictures are therefore drawn rotated, and **each assigned video** (loop and buttons) is copied once, rotated, to the USB key (hidden `.c3vp-portrait` folder; the SD card is the fallback when the key is full or write protected), in the background, while playback goes on. Measured on a Pi 3B+: about 3.5 times the video duration at 1080p, 1.1 times at 720p, and at most 1 MB per second of video. While preparing, the player is unavailable: the TV and the interface show progress per video and overall; you can cancel by going back to landscape. Your files are never modified. The key is writable only while preparing: **do not unplug it then**. The copies travel with the key from one player to another. A heatsink helps with long conversions. Processor load and temperature are shown; an error or a stall (3 minutes without progress) produces a report, shown for 10 seconds on the TV and kept in the setup page until you acknowledge it.
 
 ## Updates
 

@@ -65,7 +65,7 @@ def preparing_layout(address: str | None):
     """Écran de préparation portrait : le logo, puis sous le panneau de
     progression (posé à part) l'adresse où suivre le travail."""
     url = f"http://{address or ADDRESS}"
-    return SETUP, [("text", "The player is unavailable until this is done.", 32, 880, MIST),
+    return SETUP, [("text", "Please wait, and do not unplug the USB key.", 32, 880, MIST),
                    ("text", f"Follow progress at {url}", 34, 935, PAPER)]
 
 

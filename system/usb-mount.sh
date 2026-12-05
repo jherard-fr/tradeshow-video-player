@@ -4,11 +4,13 @@
 MOUNT=/media/c3vp-usb
 DEV="$1"
 FS="${ID_FS_TYPE:-auto}"
+# Fichiers au nom du lecteur : il peut y écrire quand la clé est rouverte
+OWNER="uid=$(id -u c3vp 2>/dev/null || echo 0),gid=$(id -g c3vp 2>/dev/null || echo 0)"
 BASE="ro,noatime,nosuid,nodev,noexec"
 case "$FS" in
-  vfat)  OPTS="$BASE,umask=0022,iocharset=utf8,shortname=mixed" ;;
-  exfat) OPTS="$BASE,umask=0022,iocharset=utf8" ;;
-  ntfs)  FS=ntfs3; OPTS="$BASE,umask=0022" ;;
+  vfat)  OPTS="$BASE,$OWNER,umask=0022,iocharset=utf8,shortname=mixed" ;;
+  exfat) OPTS="$BASE,$OWNER,umask=0022,iocharset=utf8" ;;
+  ntfs)  FS=ntfs3; OPTS="$BASE,$OWNER,umask=0022" ;;
   *)     OPTS="$BASE" ;;
 esac
 # Une seule clé à la fois : si le point de montage est occupé, on ignore.

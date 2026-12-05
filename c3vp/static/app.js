@@ -65,6 +65,29 @@ function go(view) {
 }
 $$(".tab").forEach((tab) => tab.addEventListener("click", () => go(tab.dataset.go)));
 
+/* ---------- réglages : rubriques repliées ---------- */
+const FOLDS = $$('.view[data-view="settings"] > .section-head').map((head) => {
+  const body = document.createElement("div");
+  body.className = "fold__body";
+  body.hidden = true;
+  while (head.nextElementSibling && !head.nextElementSibling.classList.contains("section-head")) body.append(head.nextElementSibling);
+  head.after(body);
+  head.classList.add("fold");
+  const title = $("h2", head);
+  title.tabIndex = 0;
+  title.setAttribute("role", "button");
+  title.setAttribute("aria-expanded", "false");
+  const set = (open) => {
+    body.hidden = !open;
+    head.classList.toggle("is-open", open);
+    title.setAttribute("aria-expanded", String(open));
+  };
+  head.addEventListener("click", (e) => { if (!e.target.closest("button, a, input")) set(body.hidden); });
+  title.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); set(body.hidden); } });
+  return { head, body, set };
+});
+function openFold(el) { const f = FOLDS.find((x) => x.head.contains(el) || x.body.contains(el)); if (f) f.set(true); }
+
 /* ---------- rendu ---------- */
 function renderAll() {
   if (!S) return;
@@ -663,6 +686,7 @@ function connect() {
 
 $("#updBanner").addEventListener("click", () => {
   go("settings");
+  openFold($("#updCard"));
   setTimeout(() => $("#updCard").scrollIntoView({ behavior: "smooth", block: "center" }), 450);
 });
 
