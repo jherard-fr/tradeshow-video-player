@@ -28,5 +28,6 @@ echo "$PASS" | bash "$SYS/hotspot.sh" "$SSID"
 cd /opt/c3vp/current
 echo "$PASS" | runuser -u c3vp -- env C3VP_DATA=/var/lib/c3vp python3 -m c3vp.wificard "$SSID"
 nmcli connection up c3vp-hotspot || true
+ssh-keygen -A            # clés propres à ce lecteur, si SSH est activé un jour
 touch "$DONE"
 echo "== Premier démarrage terminé"

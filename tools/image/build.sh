@@ -101,14 +101,16 @@ rm "$MNT/usr/sbin/policy-rc.d" "$MNT/etc/resolv.conf"
 mv "$MNT/etc/resolv.conf.c3vp" "$MNT/etc/resolv.conf" 2>/dev/null || true
 chroot "$MNT" apt-get clean
 rm -rf "$MNT"/var/lib/apt/lists/* "$MNT"/var/lib/c3vp/* "$MNT"/etc/ssh/ssh_host_*
-: > "$MNT/etc/machine-id"
+# « uninitialized », comme l'image d'origine : vide, le Pi ne reconnaîtrait pas
+# son premier démarrage (aucune clé SSH ne serait créée)
+echo uninitialized > "$MNT/etc/machine-id"
 
 echo "== Contrôles"
 cat "$MNT/boot/firmware/cmdline.txt"; echo
 grep -q -F "$ORIG_ROOT" "$MNT/boot/firmware/cmdline.txt"
 for word in $ORIG_FIRST; do grep -q -w -F -- "$word" "$MNT/boot/firmware/cmdline.txt"; done
 grep -q '^disable_splash=1' "$MNT/boot/firmware/config.txt"
-[[ ! -s "$MNT/etc/machine-id" ]]
+[[ $(cat "$MNT/etc/machine-id") == uninitialized ]]
 ! ls "$MNT"/etc/ssh/ssh_host_* >/dev/null 2>&1
 [[ -z "$(ls -A "$MNT/var/lib/c3vp")" ]]
 [[ ! -e "$MNT/var/lib/c3vp-firstboot.done" ]]
