@@ -81,7 +81,7 @@ def _qr_image(payload: str, side: int):
 def render(card: dict, out_dir: Path) -> Path:
     """Écran d'attente avec la fiche Wi-Fi (1920 x 1080)."""
     from PIL import Image, ImageDraw, ImageFont
-    key = f"v2|{card['ssid']}|{card['password']}|{BACKGROUND.stat().st_mtime_ns}"
+    key = f"v3|{card['ssid']}|{card['password']}|{BACKGROUND.stat().st_mtime_ns}"
     out = out_dir / f"wifi-{hashlib.sha1(key.encode()).hexdigest()[:12]}.png"
     if out.exists():
         return out
@@ -110,7 +110,7 @@ def render(card: dict, out_dir: Path) -> Path:
             im.paste(qr, (middle - qr.width // 2, 560 + (270 - qr.height) // 2))
         centered(caption, 32, 842, PAPER, middle)
     centered(f"Wi-Fi : {card['ssid']}", 36, 895, PAPER)
-    centered(f"Mot de passe / Password : {card['password']}", 36, 943, PAPER)
+    centered(f"Password : {card['password']}", 36, 943, PAPER)
     centered(ADDRESS, 28, 993, MIST)
     # Le fichier contient le mot de passe : lisible par le seul lecteur
     tmp = out.with_suffix(".tmp")
