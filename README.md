@@ -150,7 +150,7 @@ The script installs mpv, ffmpeg and the Python libraries from Debian packages, c
 
 ### First setup
 
-On first boot the TV shows the logo screen with the **player's IP address** in the bottom right corner.
+On first boot the TV shows the logo screen; if the player is plugged in with a cable, it tells you the **IP address** to enter in your browser.
 
 1. Connect your phone to the player's Wi-Fi, then browse to **http://10.42.0.1**. The phone may warn that the network has no Internet: stay connected. On Android, turn mobile data off if the page does not load.
 2. Plug in the USB key and open the **USB key** tab: files appear with a thumbnail and a compatibility badge.
@@ -186,7 +186,7 @@ The picture function is ideal for a **QR code** (website, brochure, contact form
 
 ### Finding the player's IP address
 
-You need it to administer the player over the wired network. It appears in the bottom right corner of the screen:
+You need it to administer the player over the wired network. It is written at the bottom of the logo screen, and in the bottom right corner of pictures:
 
 - on the logo screen, at **first boot** and during the 15 seconds after every power-up;
 - whenever you **press a picture button**.

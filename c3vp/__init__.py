@@ -1,3 +1,3 @@
 """Tradeshow Video Player - lecteur vidéo autonome pour Raspberry Pi."""
 
-__version__ = "0.4.1"
+__version__ = "0.4.2"

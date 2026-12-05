@@ -283,21 +283,37 @@ def countdown_patch(seconds: int, width: int, height: int, out_dir: Path):
     return out, width // 30, max(0, height - h - height // 30), w, h
 
 
-def stamp_picture(src: Path, text: str, out_dir: Path) -> Path:
-    """Copie PNG d'un écran fixe (logo d'attente) avec le texte en bas à
-    droite."""
+def access_lines(address: str) -> tuple[str, str]:
+    """Consigne affichée sur la TV pour ouvrir l'administration."""
+    if address.startswith("10.42."):       # pas de câble : Wi-Fi du lecteur seul
+        return ("Connect to the player Wi-Fi, then enter",
+                f"http://{address} in your browser to manage the setup.")
+    return ("If the player is connected with a cable, enter",
+            f"http://{address} in your browser to manage the setup.")
+
+
+def stamp_picture(src: Path, address: str, out_dir: Path) -> Path:
+    """Copie PNG d'un écran d'attente avec la consigne d'accès en bas de la
+    colonne de droite."""
     # La date du fichier source entre dans le nom : après une mise à jour, un
     # écran logo modifié ne doit pas être masqué par l'ancienne copie
-    stamp = f"{text}|{src.stat().st_mtime_ns}|{src.stat().st_size}"
+    stamp = f"v2|{address}|{src.stat().st_mtime_ns}|{src.stat().st_size}"
     out = out_dir / f"{src.stem}-{hashlib.sha1(stamp.encode()).hexdigest()[:12]}.png"
     if out.exists():
         return out
-    from PIL import Image, ImageDraw
+    from PIL import Image, ImageDraw, ImageFont
     out_dir.mkdir(parents=True, exist_ok=True)
     with Image.open(src) as original:
         im = original.convert("RGB")
-    font, (x, y, _, _) = _corner_text(text, im.width, im.height)
-    ImageDraw.Draw(im).text((x, y), text, font=font, fill=(STAMP_GREY,) * 3)
+    draw = ImageDraw.Draw(im)
+    try:
+        font = ImageFont.load_default(size=max(12, im.height // 32))
+    except TypeError:                    # Pillow ancien : petite police fixe
+        font = ImageFont.load_default()
+    middle = im.width * 1320 / 1920
+    for i, line in enumerate(access_lines(address)):
+        x = middle - draw.textlength(line, font=font) / 2
+        draw.text((x, im.height * (925 + 46 * i) / 1080), line, font=font, fill=(236, 239, 234))
     tmp = out.with_suffix(".tmp")
     tmp.touch(mode=0o600)
     im.save(tmp, "PNG", compress_level=1)

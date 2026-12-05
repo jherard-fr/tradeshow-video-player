@@ -31,37 +31,38 @@ alpha[white] *= 0.10
 px[..., :3], px[..., 3] = rgb, alpha
 logo = Image.fromarray(px.clip(0, 255).astype("uint8"), "RGBA")
 web = logo.copy(); web.thumbnail((192, 192), Image.LANCZOS); web.save(IMG / "logo-on-dark.png", optimize=True)
-logo.thumbnail((340, 340), Image.LANCZOS)
-bg.paste(logo, ((W - logo.width) // 2, 90 + (340 - logo.height) // 2), logo)
+logo.thumbnail((430, 430), Image.LANCZOS)
+LEFT, RIGHT = 460, 1320      # milieux des deux colonnes (voir c3vp/media.py)
+bg.paste(logo, (LEFT - logo.width // 2, 215 + (430 - logo.height) // 2), logo)
 
 d = ImageDraw.Draw(bg)
 
 
-def centered(text, name, size, y, fill):
+def centered(text, name, size, y, fill, middle):
     try:
         font = ImageFont.truetype(name, size)
     except OSError:
         font = ImageFont.load_default(size)
-    d.text(((W - d.textlength(text, font=font)) / 2, y), text, fill=fill, font=font)
+    d.text((middle - d.textlength(text, font=font) / 2, y), text, fill=fill, font=font)
 
 
-centered("Crystal Trois", "georgia.ttf", 52, 445, PAPER)
-centered("TRADESHOW VIDEO PLAYER", "georgia.ttf", 24, 520, (78, 196, 150))
+centered("Crystal Trois", "georgia.ttf", 68, 690, PAPER, LEFT)
+centered("TRADESHOW VIDEO PLAYER", "georgia.ttf", 30, 790, (78, 196, 150), LEFT)
 
-# Variante sans QR code, fond de la fiche Wi-Fi (voir c3vp/wificard.py)
+# Variante sans QR code : colonne de droite remplie par la fiche Wi-Fi
 bg.save(IMG / "idle-screen-setup.png", optimize=True)
 
 # QR code sombre sur pavé clair (marge de 4 modules) : lisible par tout téléphone
 qr = segno.make("https://" + SITE, error="q", micro=False)
 rows = [[bool(v) for v in row] for row in qr.matrix_iter(scale=1, border=4)]
-n, step = len(rows), 9
+n, step = len(rows), 11
 side = n * step
-x0, y0 = (W - side) // 2, 575
-d.rounded_rectangle((x0 - 6, y0 - 6, x0 + side + 5, y0 + side + 5), radius=22, fill=PAPER)
+x0, y0 = RIGHT - side // 2, 230
+d.rounded_rectangle((x0 - 6, y0 - 6, x0 + side + 5, y0 + side + 5), radius=24, fill=PAPER)
 for j, row in enumerate(rows):
     for i, dark_module in enumerate(row):
         if dark_module:
             d.rectangle((x0 + i * step, y0 + j * step, x0 + (i + 1) * step - 1, y0 + (j + 1) * step - 1), fill=INK)
-centered(SITE, "georgia.ttf", 30, y0 + side + 30, (170, 182, 175))
+centered(SITE, "georgia.ttf", 36, y0 + side + 34, (170, 182, 175), RIGHT)
 bg.save(IMG / "idle-screen.png", optimize=True)
 print("écrit :", IMG / "idle-screen.png")

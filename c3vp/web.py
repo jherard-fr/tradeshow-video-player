@@ -495,7 +495,9 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
         if not IS_LINUX:
             return updater.read_status().get("state") == "running"
         code, out = await system.run("systemctl", "is-active", "c3vp-update.service", timeout=5)
-        return out.strip() in ("active", "activating")
+        # Seul un arrêt avéré compte : pendant qu'une mise à jour recharge
+        # systemd, la question reste quelques secondes sans réponse
+        return out.strip() not in ("inactive", "failed")
 
     async def fresh_update_status() -> dict:
         st = updater.read_status()

@@ -81,7 +81,7 @@ def _qr_image(payload: str, side: int):
 def render(card: dict, out_dir: Path) -> Path:
     """Écran d'attente avec la fiche Wi-Fi (1920 x 1080)."""
     from PIL import Image, ImageDraw, ImageFont
-    key = f"v3|{card['ssid']}|{card['password']}|{BACKGROUND.stat().st_mtime_ns}"
+    key = f"v4|{card['ssid']}|{card['password']}|{BACKGROUND.stat().st_mtime_ns}"
     out = out_dir / f"wifi-{hashlib.sha1(key.encode()).hexdigest()[:12]}.png"
     if out.exists():
         return out
@@ -96,22 +96,24 @@ def render(card: dict, out_dir: Path) -> Path:
         except TypeError:
             return ImageFont.load_default()
 
-    def centered(text: str, size: int, y: int, fill, middle: int = im.width // 2):
+    def centered(text: str, size: int, y: int, fill, middle: int = 1320):
         f = font(size)
         draw.text((middle - draw.textlength(text, font=f) / 2, y), text, fill=fill, font=f)
 
-    # Deux codes à scanner l'un après l'autre : rejoindre le Wi-Fi, puis ouvrir
-    # l'interface (le téléphone ne l'ouvre pas de lui-même)
-    codes = ((join_payload(card["ssid"], card["password"]), "1. Wi-Fi", im.width // 2 - 230),
-             (ADDRESS, "2. Interface", im.width // 2 + 230))
+    # Colonne de droite (le logo occupe la gauche). Deux codes à scanner l'un
+    # après l'autre : rejoindre le Wi-Fi, puis ouvrir l'interface
+    centered("Scan these QR codes with your phone to connect,", 38, 92, PAPER)
+    centered("or enter the info manually.", 38, 140, PAPER)
+    codes = ((join_payload(card["ssid"], card["password"]), "1. Wi-Fi", 1100),
+             (ADDRESS, "2. Interface", 1540))
     for payload, caption, middle in codes:
-        qr = _qr_image(payload, 270)
+        qr = _qr_image(payload, 370)
         if qr:
-            im.paste(qr, (middle - qr.width // 2, 560 + (270 - qr.height) // 2))
-        centered(caption, 32, 842, PAPER, middle)
-    centered(f"Wi-Fi : {card['ssid']}", 36, 895, PAPER)
-    centered(f"Password : {card['password']}", 36, 943, PAPER)
-    centered(ADDRESS, 28, 993, MIST)
+            im.paste(qr, (middle - qr.width // 2, 230 + (370 - qr.height) // 2))
+        centered(caption, 34, 625, PAPER, middle)
+    centered(f"Wi-Fi: {card['ssid']}", 42, 705, PAPER)
+    centered(f"Password: {card['password']}", 42, 765, PAPER)
+    centered(f"Interface: {ADDRESS}", 34, 833, MIST)
     # Le fichier contient le mot de passe : lisible par le seul lecteur
     tmp = out.with_suffix(".tmp")
     with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:

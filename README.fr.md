@@ -146,7 +146,7 @@ Sans `--password`, un mot de passe est généré et affiché à la fin : notez-l
 
 ### Premier réglage
 
-Au premier démarrage, la TV affiche l'écran au logo avec **l'adresse IP du lecteur** dans le coin inférieur droit.
+Au premier démarrage, la TV affiche l'écran au logo ; si le lecteur est relié par câble, il indique **l'adresse IP** à saisir dans le navigateur.
 
 1. Connecter le téléphone au Wi-Fi du lecteur, puis ouvrir **http://10.42.0.1**. Si le téléphone signale un réseau sans Internet, rester connecté. Sur Android, couper les données mobiles si la page ne se charge pas.
 2. Insérer la clé USB, onglet **Clé USB** : les fichiers apparaissent avec vignette et indicateur de compatibilité.
@@ -182,7 +182,7 @@ La fonction image est idéale pour afficher un **QR code** (site web, plaquette,
 
 ### Trouver l'adresse IP du lecteur
 
-Elle sert à administrer le lecteur par le réseau câblé. Elle s'affiche dans le coin inférieur droit de l'écran :
+Elle sert à administrer le lecteur par le réseau câblé. Elle est écrite au bas de l'écran au logo, et dans le coin inférieur droit des images :
 
 - sur l'écran au logo, au **premier démarrage** et pendant les 15 secondes qui suivent chaque allumage ;
 - à chaque **appui sur un bouton image**.
