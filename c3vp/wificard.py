@@ -81,7 +81,7 @@ def _qr_image(payload: str, side: int):
 def render(card: dict, out_dir: Path) -> Path:
     """Écran d'attente avec la fiche Wi-Fi (1920 x 1080)."""
     from PIL import Image, ImageDraw, ImageFont
-    key = f"{card['ssid']}|{card['password']}|{BACKGROUND.stat().st_mtime_ns}"
+    key = f"v2|{card['ssid']}|{card['password']}|{BACKGROUND.stat().st_mtime_ns}"
     out = out_dir / f"wifi-{hashlib.sha1(key.encode()).hexdigest()[:12]}.png"
     if out.exists():
         return out
@@ -96,21 +96,22 @@ def render(card: dict, out_dir: Path) -> Path:
         except TypeError:
             return ImageFont.load_default()
 
-    def centered(text: str, size: int, y: int, fill):
+    def centered(text: str, size: int, y: int, fill, middle: int = im.width // 2):
         f = font(size)
-        draw.text(((im.width - draw.textlength(text, font=f)) / 2, y), text, fill=fill, font=f)
+        draw.text((middle - draw.textlength(text, font=f) / 2, y), text, fill=fill, font=f)
 
-    y = 560
-    qr = _qr_image(join_payload(card["ssid"], card["password"]), 300)
-    if qr:
-        x = (im.width - qr.width) // 2
-        im.paste(qr, (x, y))
-        y += qr.height + 14
-    else:
-        y += 90
-    centered(f"Wi-Fi : {card['ssid']}", 38, y, PAPER)
-    centered(f"Mot de passe / Password : {card['password']}", 38, y + 50, PAPER)
-    centered(ADDRESS, 30, y + 100, MIST)
+    # Deux codes à scanner l'un après l'autre : rejoindre le Wi-Fi, puis ouvrir
+    # l'interface (le téléphone ne l'ouvre pas de lui-même)
+    codes = ((join_payload(card["ssid"], card["password"]), "1. Wi-Fi", im.width // 2 - 230),
+             (ADDRESS, "2. Interface", im.width // 2 + 230))
+    for payload, caption, middle in codes:
+        qr = _qr_image(payload, 270)
+        if qr:
+            im.paste(qr, (middle - qr.width // 2, 560 + (270 - qr.height) // 2))
+        centered(caption, 32, 842, PAPER, middle)
+    centered(f"Wi-Fi : {card['ssid']}", 36, 895, PAPER)
+    centered(f"Mot de passe / Password : {card['password']}", 36, 943, PAPER)
+    centered(ADDRESS, 28, 993, MIST)
     # Le fichier contient le mot de passe : lisible par le seul lecteur
     tmp = out.with_suffix(".tmp")
     with os.fdopen(os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "wb") as f:

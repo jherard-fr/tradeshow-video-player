@@ -9,7 +9,8 @@ import os
 import time
 
 from fastapi import FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import (FileResponse, HTMLResponse, JSONResponse, PlainTextResponse,
+                               RedirectResponse, Response, StreamingResponse)
 from fastapi.staticfiles import StaticFiles
 
 from . import __version__, media, system, updater
@@ -45,6 +46,27 @@ def is_portal_probe(host_header: str) -> bool:
         return True
 
 
+APPLE_OK = "<HTML><HEAD><TITLE>Success</TITLE></HEAD><BODY>Success</BODY></HTML>"
+
+
+def connectivity_answer(path: str) -> Response | None:
+    """Réponse attendue par les tests « ce Wi-Fi a-t-il Internet ? » des
+    téléphones et des PC. Leur dire oui garde l'appareil connecté : avec un
+    portail captif, l'iPhone quittait le réseau du lecteur."""
+    path = path.lower()
+    if path in ("/hotspot-detect.html", "/library/test/success.html"):     # Apple
+        return HTMLResponse(APPLE_OK)
+    if path in ("/generate_204", "/gen_204"):                              # Android
+        return Response(status_code=204)
+    if path == "/connecttest.txt":                                         # Windows
+        return PlainTextResponse("Microsoft Connect Test")
+    if path == "/ncsi.txt":
+        return PlainTextResponse("Microsoft NCSI")
+    if path == "/success.txt":                                             # Firefox
+        return PlainTextResponse("success\n")
+    return None
+
+
 def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = None) -> FastAPI:
     app = FastAPI(title="Tradeshow Video Player", version=__version__, docs_url=None, redoc_url=None)
     prober = media.Prober()
@@ -56,12 +78,14 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
     def signed_in(request: Request) -> bool:
         return not auth.is_set() or auth.valid_token(request.cookies.get(COOKIE))
 
-    # ---------- portail captif ----------
+    # ---------- noms étrangers (le DNS du hotspot renvoie tout vers le lecteur) ----------
     @app.middleware("http")
     async def captive_portal(request: Request, call_next):
         if IS_LINUX and is_portal_probe(request.headers.get("host", "")):
-            # Android (generate_204), iOS (hotspot-detect), Windows (connecttest)...
-            return RedirectResponse(f"http://{PORTAL_IP}/", status_code=302)
+            # Tests de connexion : réponse « tout va bien ». Toute autre adresse
+            # tapée dans un navigateur mène à l'interface.
+            return connectivity_answer(request.url.path) or \
+                RedirectResponse(f"http://{PORTAL_IP}/", status_code=302)
         path = request.url.path
         if path.startswith("/api/") and path not in OPEN_API and not signed_in(request):
             resp = JSONResponse({"error": "Mot de passe requis"}, status_code=401)

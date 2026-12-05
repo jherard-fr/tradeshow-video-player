@@ -61,6 +61,14 @@ class PortalTest(unittest.TestCase):
             self.assertTrue(is_portal_probe(host), host)
 
 
+    def test_connectivity_checks_are_told_the_network_works(self):
+        from c3vp.web import connectivity_answer
+        self.assertIn(b"Success", connectivity_answer("/hotspot-detect.html").body)
+        self.assertEqual(connectivity_answer("/generate_204").status_code, 204)
+        self.assertEqual(connectivity_answer("/connecttest.txt").body, b"Microsoft Connect Test")
+        self.assertIsNone(connectivity_answer("/"))
+
+
 @unittest.skipIf(sys.platform == "win32", "signaux POSIX")
 class ShutdownTest(unittest.TestCase):
     def test_stops_quickly_with_a_page_still_connected(self):

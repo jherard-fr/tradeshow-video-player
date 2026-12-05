@@ -13,7 +13,7 @@ Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player
 - A button can show a **picture from the USB key while it is held**.
 - Pause, back to loop, volume and mute from the remote.
 - Adjustable fade duration and end hold; mute globally or per video.
-- Web administration (English and French), from a phone over the player's own **Wi-Fi hotspot** (with captive portal), or from **any device on your local network** when the player is plugged in with an **Ethernet cable**.
+- Web administration (English and French), from a phone over the player's own **Wi-Fi hotspot** (scan the two QR codes, or browse to http://10.42.0.1), or from **any device on your local network** when the player is plugged in with an **Ethernet cable**.
 - **Updates from GitHub**: the interface announces a new version, shows what it contains and installs it, with self-test, health check and **automatic rollback**.
 - At power-up, and whenever there is no stand-alone video or USB key, the screen shows the logo, a QR code and the **player's IP address**; at power-up a 15 second countdown precedes the video.
 - Optional **administration password**, created in the web interface.
@@ -105,7 +105,7 @@ No command line, no SSH key, no network needed.
 1. Download `tradeshow-video-player-X.Y.Z.img.xz` from the [releases page](https://github.com/jherard-fr/tradeshow-video-player/releases) (about 1 GB). A `.sha256` file lets you check the download.
 2. Open [Raspberry Pi Imager](https://www.raspberrypi.com/software/), choose your Pi, then **Use custom** and select the downloaded file, choose the card. If Imager offers **OS customisation, answer No**.
 3. Put the card in the Pi, plug in the TV and the power. The first start takes a few minutes and the Pi may restart by itself.
-4. The TV shows the logo, the **name of the player's Wi-Fi, its password and a QR code**. Scan the code with your phone: it joins the network, and the interface opens (otherwise browse to **http://10.42.0.1**).
+4. The TV shows the logo, the **name of the player's Wi-Fi, its password and two QR codes**. With your phone, scan **1. Wi-Fi** to join the network, then **2. Interface** to open the administration (or browse to **http://10.42.0.1**).
 
 Each player creates its own password on first start. **It disappears from the screen as soon as you choose a stand-alone video**: note it, or change it in *Settings > Player Wi-Fi*.
 
@@ -146,13 +146,13 @@ sudo reboot
 
 Without `--password` one is generated and printed at the end: write it down. `--band a` selects 5 GHz (untested).
 
-The script installs mpv, ffmpeg and the Python libraries from Debian packages, creates the `c3vp` system user and services, mounts USB keys automatically, sets up the hotspot with captive portal and silences the boot screen.
+The script installs mpv, ffmpeg and the Python libraries from Debian packages, creates the `c3vp` system user and services, mounts USB keys automatically, sets up the hotspot and silences the boot screen.
 
 ### First setup
 
 On first boot the TV shows the logo screen with the **player's IP address** in the bottom right corner.
 
-1. Connect your phone to the player's Wi-Fi. The interface opens by itself; otherwise browse to **http://10.42.0.1**. On Android, turn mobile data off if the page does not open.
+1. Connect your phone to the player's Wi-Fi, then browse to **http://10.42.0.1**. The phone may warn that the network has no Internet: stay connected. On Android, turn mobile data off if the page does not load.
 2. Plug in the USB key and open the **USB key** tab: files appear with a thumbnail and a compatibility badge.
 3. Pick the **stand-alone video**.
 4. Pair the remote (**Settings > Bluetooth remote**).
@@ -282,7 +282,7 @@ A fork updates from its own repository by changing `REPO` in `c3vp/updater.py`.
 | Remote ignored | Press once to wake it; pair it again; with a 2.4 GHz receiver try Bluetooth instead |
 | Hardware report | `sudo bash /opt/c3vp/current/system/diag.sh` |
 
-Not yet validated on hardware: hard power cuts, long remote sleep, 5 GHz hotspot, captive portal on every phone, USB key removed during playback and reinserted.
+Not yet validated on hardware: hard power cuts, long remote sleep, 5 GHz hotspot, connection behaviour of every phone, USB key removed during playback and reinserted.
 
 ## How it works
 
@@ -293,7 +293,7 @@ c3vp/
   player.py     mpv driven over JSON IPC (separate process, restarted if it crashes)
   remote.py     remotes through evdev, hot plug
   media.py      USB key, ffprobe, thumbnails, full screen pictures
-  web.py        REST API, live events (SSE), captive portal
+  web.py        REST API, live events (SSE), phone connectivity checks
   system.py     Bluetooth, hotspot, power
   updater.py    updates, version rotation, rollback
   auth.py       optional administration password

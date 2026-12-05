@@ -13,7 +13,7 @@ Une réalisation de [Crystal Trois](https://crystal-trois.com) - [video-player.c
 - Un bouton peut afficher une **image de la clé USB tant qu'il est enfoncé**.
 - Pause, retour à la boucle, volume et son coupé depuis la télécommande.
 - Durée du fondu et pause de fin réglables ; son coupé global ou par vidéo.
-- Administration web (français et anglais) depuis un téléphone par le **Wi-Fi du lecteur** (avec portail captif), ou depuis **tout appareil du réseau local** quand le lecteur est relié par un **câble Ethernet**.
+- Administration web (français et anglais) depuis un téléphone par le **Wi-Fi du lecteur** (en scannant les deux QR codes, ou à l'adresse http://10.42.0.1), ou depuis **tout appareil du réseau local** quand le lecteur est relié par un **câble Ethernet**.
 - **Mises à jour depuis GitHub** : l'interface annonce une nouvelle version, montre son contenu et l'installe, avec autotest, contrôle de santé et **retour arrière automatique**.
 - À l'allumage, et tant qu'il n'y a pas de vidéo stand alone ou de clé USB, l'écran montre le logo, un QR code et **l'adresse IP du lecteur** ; à l'allumage, un compte à rebours de 15 secondes précède la vidéo.
 - **Mot de passe d'administration** facultatif, créé dans l'interface web.
@@ -103,7 +103,7 @@ Aucune ligne de commande, aucune clé SSH, aucun réseau nécessaire.
 1. Télécharger `tradeshow-video-player-X.Y.Z.img.xz` sur la [page des versions](https://github.com/jherard-fr/tradeshow-video-player/releases) (environ 1 Go). Un fichier `.sha256` permet de vérifier le téléchargement.
 2. Ouvrir [Raspberry Pi Imager](https://www.raspberrypi.com/software/), choisir le modèle de Pi, puis **Utiliser une image personnalisée**, sélectionner le fichier et la carte. Si Imager propose la **personnalisation du système, répondre non**.
 3. Mettre la carte dans le Pi, brancher la TV et l'alimentation. Le premier démarrage prend quelques minutes et le Pi peut redémarrer seul.
-4. La TV affiche le logo, le **nom du Wi-Fi du lecteur, son mot de passe et un QR code**. Scanner le code avec le téléphone : il rejoint le réseau et l'interface s'ouvre (sinon **http://10.42.0.1**).
+4. La TV affiche le logo, le **nom du Wi-Fi du lecteur, son mot de passe et deux QR codes**. Avec le téléphone, scanner **1. Wi-Fi** pour rejoindre le réseau, puis **2. Interface** pour ouvrir l'administration (ou aller à **http://10.42.0.1**).
 
 Chaque lecteur crée son propre mot de passe au premier démarrage. **Il disparaît de l'écran dès que vous choisissez une vidéo stand alone** : notez-le, ou changez-le dans *Réglages > Wi-Fi du lecteur*.
 
@@ -148,7 +148,7 @@ Sans `--password`, un mot de passe est généré et affiché à la fin : notez-l
 
 Au premier démarrage, la TV affiche l'écran au logo avec **l'adresse IP du lecteur** dans le coin inférieur droit.
 
-1. Connecter le téléphone au Wi-Fi du lecteur. L'interface s'ouvre seule ; sinon **http://10.42.0.1**. Sur Android, couper les données mobiles si la page ne s'ouvre pas.
+1. Connecter le téléphone au Wi-Fi du lecteur, puis ouvrir **http://10.42.0.1**. Si le téléphone signale un réseau sans Internet, rester connecté. Sur Android, couper les données mobiles si la page ne se charge pas.
 2. Insérer la clé USB, onglet **Clé USB** : les fichiers apparaissent avec vignette et indicateur de compatibilité.
 3. Choisir la **vidéo stand alone**.
 4. Appairer la télécommande (**Réglages > Télécommande Bluetooth**).
@@ -276,7 +276,7 @@ Pour suivre une copie privée du dépôt, coller un jeton GitHub en lecture seul
 | Télécommande sans effet | Appuyer une fois pour la réveiller ; l'appairer de nouveau ; avec un récepteur 2,4 GHz, préférer le Bluetooth |
 | Rapport matériel | `sudo bash /opt/c3vp/current/system/diag.sh` |
 
-Pas encore validé sur le matériel : coupure franche de l'alimentation, longue veille de la télécommande, hotspot 5 GHz, portail captif selon les téléphones, clé retirée en pleine lecture puis remise.
+Pas encore validé sur le matériel : coupure franche de l'alimentation, longue veille de la télécommande, hotspot 5 GHz, comportement à la connexion selon les téléphones, clé retirée en pleine lecture puis remise.
 
 ## Développement et licence
 

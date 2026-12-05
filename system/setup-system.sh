@@ -59,6 +59,12 @@ else
   echo "bt-agent absent : appairage Bluetooth sans code indisponible (dongle 2,4 GHz conseillé)"
 fi
 
+# --- clés SSH : l'image 0.4.0 n'en créait jamais, SSH activé ne démarrait pas
+if live && ! compgen -G "/etc/ssh/ssh_host_*_key" >/dev/null; then
+  ssh-keygen -A || true
+  if systemctl is-enabled ssh.service >/dev/null 2>&1; then systemctl restart --no-block ssh.service || true; fi
+fi
+
 # --- autorisations limitées pour l'utilisateur c3vp (polkit)
 install -d -m 755 /etc/polkit-1/rules.d
 install -m 644 "$SRC/50-c3vp.rules" /etc/polkit-1/rules.d/50-c3vp.rules
