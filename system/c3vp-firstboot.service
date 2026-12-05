@@ -1,0 +1,16 @@
+[Unit]
+Description=Tradeshow Video Player - Wi-Fi propre au lecteur, au premier démarrage
+After=NetworkManager.service
+Wants=NetworkManager.service
+Before=c3vp.service
+ConditionPathExists=!/var/lib/c3vp-firstboot.done
+
+[Service]
+Type=oneshot
+ExecStart=/bin/bash /opt/c3vp/current/system/firstboot.sh
+TimeoutStartSec=300
+Restart=on-failure
+RestartSec=20
+
+[Install]
+WantedBy=multi-user.target

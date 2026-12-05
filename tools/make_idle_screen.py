@@ -48,6 +48,9 @@ def centered(text, name, size, y, fill):
 centered("Crystal Trois", "georgia.ttf", 52, 445, PAPER)
 centered("TRADESHOW VIDEO PLAYER", "georgia.ttf", 24, 520, (78, 196, 150))
 
+# Variante sans QR code, fond de la fiche Wi-Fi (voir c3vp/wificard.py)
+bg.save(IMG / "idle-screen-setup.png", optimize=True)
+
 # QR code sombre sur pavé clair (marge de 4 modules) : lisible par tout téléphone
 qr = segno.make("https://" + SITE, error="q", micro=False)
 rows = [[bool(v) for v in row] for row in qr.matrix_iter(scale=1, border=4)]

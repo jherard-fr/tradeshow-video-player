@@ -26,17 +26,8 @@ echo "== Tradeshow Video Player - installation sur : $MODEL"
 bash "$ROOT/system/setup-system.sh"
 
 # 2. Code : /opt/c3vp/releases/<version> + lien current
+bash "$ROOT/system/deploy.sh" "$ROOT"
 VER=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$ROOT/c3vp/__init__.py")
-DEST=/opt/c3vp/releases/$VER
-echo "== Déploiement de la version $VER"
-rm -rf "$DEST"; mkdir -p "$DEST"
-cp -r "$ROOT/c3vp" "$ROOT/system" "$DEST/"
-[[ -d "$ROOT/tests" ]] && cp -r "$ROOT/tests" "$DEST/"
-cp "$ROOT/README.md" "$DEST/" 2>/dev/null || true
-find "$DEST" -name '__pycache__' -prune -exec rm -rf {} +
-chown -R root:root "$DEST"; chmod -R a+rX,go-w "$DEST"
-python3 -m compileall -q "$DEST/c3vp"
-ln -sfn "$DEST" /opt/c3vp/current
 
 # 3. Wi-Fi : pays (sinon le Wi-Fi reste bloqué) puis hotspot NetworkManager
 command -v raspi-config >/dev/null && raspi-config nonint do_wifi_country FR || true
@@ -45,16 +36,7 @@ if ! nmcli -t -f NAME connection show | grep -qx c3vp-hotspot; then
   if [[ -z "$PASS" ]]; then
     PASS=$(tr -dc 'a-hjkmnp-z2-9' < /dev/urandom | head -c 10)
   fi
-  CHAN=6; [[ "$BAND" == "a" ]] && CHAN=36
-  echo "== Création du hotspot $SSID"
-  nmcli connection add type wifi ifname wlan0 con-name c3vp-hotspot autoconnect yes ssid "$SSID" \
-    802-11-wireless.mode ap 802-11-wireless.band "$BAND" 802-11-wireless.channel "$CHAN" \
-    ipv4.method shared ipv4.addresses 10.42.0.1/24 ipv6.method disabled \
-    wifi-sec.key-mgmt wpa-psk wifi-sec.psk "$PASS" connection.autoconnect-priority 100 >/dev/null
-  # Le Wi-Fi sert au hotspot : on évite qu'une autre connexion Wi-Fi le reprenne
-  for c in $(nmcli -t -f NAME,TYPE connection show | awk -F: '$2=="802-11-wireless" && $1!="c3vp-hotspot"{print $1}'); do
-    nmcli connection modify "$c" connection.autoconnect no || true
-  done
+  echo "$PASS" | bash "$ROOT/system/hotspot.sh" "$SSID" "$BAND"
   NEWPASS=1
 else
   echo "== Hotspot déjà configuré (inchangé)"

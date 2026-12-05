@@ -5,3 +5,4 @@ uvicorn>=0.17
 pillow>=9
 httpx  # tests de l'API
 numpy  # uniquement pour tools/make_idle_screen.py
+qrcode

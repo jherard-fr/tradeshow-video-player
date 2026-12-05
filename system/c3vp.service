@@ -9,6 +9,8 @@ User=c3vp
 Group=c3vp
 SupplementaryGroups=video render input audio bluetooth netdev
 WorkingDirectory=/opt/c3vp/current
+# « + » : en root ; « - » : sans effet si le script manque (version antérieure)
+ExecStartPre=-+/usr/local/lib/c3vp/reset-access.sh
 ExecStart=/usr/bin/python3 -m c3vp
 Environment=PYTHONUNBUFFERED=1
 Environment=C3VP_DATA=/var/lib/c3vp

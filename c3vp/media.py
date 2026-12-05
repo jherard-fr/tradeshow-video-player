@@ -299,6 +299,7 @@ def stamp_picture(src: Path, text: str, out_dir: Path) -> Path:
     font, (x, y, _, _) = _corner_text(text, im.width, im.height)
     ImageDraw.Draw(im).text((x, y), text, font=font, fill=(STAMP_GREY,) * 3)
     tmp = out.with_suffix(".tmp")
+    tmp.touch(mode=0o600)
     im.save(tmp, "PNG", compress_level=1)
     os.replace(tmp, out)
     return out

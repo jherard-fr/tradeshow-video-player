@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from . import media, system
+from . import media, system, wificard
 from .config import DATA_DIR, LOGO_SCREEN, MEDIA_ROOT, RUN_DIR, Store
 from .player import BasePlayer
 
@@ -38,6 +38,7 @@ class Engine:
     def __init__(self, store: Store, player: BasePlayer, media_root: Path = MEDIA_ROOT,
                  splash_s: int = 0):
         self.splash_s = splash_s
+        self.card = wificard.WifiCard(store.path.parent / "wifi-card.json")
         self.countdown: int | None = None     # secondes restantes de l'écran d'accueil
         self.store = store
         self.player = player
@@ -103,6 +104,8 @@ class Engine:
             finally:
                 self.countdown = None
                 await self.player.hide_countdown()
+                if (self.card.load() or {}).get("once"):
+                    self.card.dismiss()     # montrée une fois après remise à zéro
         await self._go_standalone(fade=self.level > 0)
 
     async def _splash(self):
@@ -210,17 +213,32 @@ class Engine:
         await self._play(str(await self._idle_screen()), loop=True, mute=True, mode="idle", key=None,
                          fade=self.level > 0, is_abs=True)
 
+    def wifi_card(self) -> dict | None:
+        """Fiche Wi-Fi à montrer sur l'écran d'attente, s'il y en a une."""
+        card = self.card.load()
+        if card and self.store.standalone and not card.get("once"):
+            self.card.dismiss()     # lecteur réglé : le mot de passe disparaît
+            return None
+        return card
+
     async def _idle_screen(self) -> Path:
         self._idle_address = None
+        base = LOGO_SCREEN
+        card = self.wifi_card()
+        if card:
+            try:
+                base = await asyncio.to_thread(wificard.render, card, STAMP_DIR / "wifi")
+            except Exception as e:
+                log.warning("fiche Wi-Fi non affichée : %s", e)
         try:
             address = await system.lan_address()
             if address:
-                screen = await asyncio.to_thread(media.stamp_picture, LOGO_SCREEN, address, STAMP_DIR)
+                screen = await asyncio.to_thread(media.stamp_picture, base, address, STAMP_DIR)
                 self._idle_address = address
                 return screen
         except Exception as e:      # confort : le logo s'affiche quoi qu'il arrive
             log.warning("adresse IP non ajoutée : %s", e)
-        return LOGO_SCREEN
+        return base
 
     async def _watch_address(self):
         """Au démarrage, le réseau arrive souvent après l'écran logo."""
@@ -476,5 +494,6 @@ class Engine:
 
     async def reload_standalone_if_current(self):
         """Après changement de la vidéo stand alone : l'appliquer si elle tourne."""
+        self.wifi_card()
         if self.mode in ("standalone", "idle"):
             await self._run(self._go_standalone())

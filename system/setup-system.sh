@@ -8,11 +8,13 @@ APP_USER=c3vp
 MOUNT=/media/c3vp-usb
 
 [[ $EUID -eq 0 ]] || { echo "À lancer en root (sudo)"; exit 1; }
+# Faux pendant la fabrication d'une image (chroot) : rien à recharger ni relancer
+live() { [[ -d /run/systemd/system ]]; }
 
 # --- paquets (n'installe que ce qui manque : fonctionne hors ligne si tout est là)
 PKGS=(mpv ffmpeg python3 python3-fastapi python3-uvicorn python3-evdev python3-pil
-      bluez network-manager exfatprogs rfkill alsa-utils)
-OPTIONAL=(bluez-tools ntfs-3g v4l-utils evtest)   # utiles mais non bloquants
+      bluez network-manager dnsmasq-base exfatprogs rfkill alsa-utils)
+OPTIONAL=(bluez-tools ntfs-3g v4l-utils evtest python3-qrcode)   # utiles mais non bloquants
 MISSING=(); MISSING_OPT=()
 for p in "${PKGS[@]}"; do dpkg -s "$p" >/dev/null 2>&1 || MISSING+=("$p"); done
 for p in "${OPTIONAL[@]}"; do dpkg -s "$p" >/dev/null 2>&1 || MISSING_OPT+=("$p"); done
@@ -42,11 +44,14 @@ install -m 755 "$SRC/usb-mount.sh" /usr/local/lib/c3vp/usb-mount.sh
 install -m 644 "$SRC/99-c3vp-usb.rules" /etc/udev/rules.d/99-c3vp-usb.rules
 udevadm control --reload || true
 
+# --- remise à zéro de l'accès (fichier posé sur la partition de démarrage)
+install -m 755 "$SRC/reset-access.sh" /usr/local/lib/c3vp/reset-access.sh
+
 # --- services
 install -m 644 "$SRC/c3vp.service" /etc/systemd/system/c3vp.service
 install -m 644 "$SRC/c3vp-update.service" /etc/systemd/system/c3vp-update.service
 install -m 644 "$SRC/c3vp-bt-agent.service" /etc/systemd/system/c3vp-bt-agent.service
-systemctl daemon-reload
+if live; then systemctl daemon-reload; fi
 systemctl enable bluetooth.service c3vp.service >/dev/null 2>&1 || true
 if command -v bt-agent >/dev/null; then
   systemctl enable c3vp-bt-agent.service >/dev/null 2>&1 || true
@@ -88,7 +93,7 @@ fi
 systemctl disable getty@tty1.service >/dev/null 2>&1 || true
 
 # Reprise de l'agent Bluetooth avec sa configuration à jour
-if systemctl is-enabled c3vp-bt-agent.service >/dev/null 2>&1; then
+if live && systemctl is-enabled c3vp-bt-agent.service >/dev/null 2>&1; then
   systemctl reset-failed c3vp-bt-agent.service 2>/dev/null || true
   systemctl restart --no-block c3vp-bt-agent.service || true
 fi

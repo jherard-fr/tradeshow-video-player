@@ -439,6 +439,9 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
             raise HTTPException(400, str(e))
         except RuntimeError as e:
             raise HTTPException(500, str(e))
+        if engine.card.load():          # la fiche affichée ne serait plus exacte
+            engine.card.dismiss()
+            await engine.reload_standalone_if_current()
         asyncio.create_task(system.hotspot_reapply())
         return {"ok": True, "message": "Le hotspot redémarre : reconnectez-vous au nouveau réseau."}
 
