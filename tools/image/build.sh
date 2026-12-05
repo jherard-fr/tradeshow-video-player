@@ -11,6 +11,10 @@ GROW=1600M      # place pour mpv, ffmpeg et leurs dépendances
 
 [[ $EUID -eq 0 ]] || { echo "À lancer avec sudo"; exit 1; }
 [[ $(uname -m) == aarch64 ]] || { echo "Machine arm64 requise"; exit 1; }
+# Montages isolés : aucun service de la machine ne garde l'image occupée
+if [[ -z "${C3VP_PRIVATE:-}" ]]; then
+  exec env C3VP_PRIVATE=1 unshare --mount --propagation private bash "${BASH_SOURCE[0]}" "$@"
+fi
 SRC=$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)
 OUT=$(mkdir -p "$1" && cd "$1" && pwd)
 VER=$(sed -n 's/^__version__ = "\(.*\)"/\1/p' "$SRC/c3vp/__init__.py")
@@ -117,7 +121,10 @@ df -h "$MNT"
 
 echo "== Compression"
 fstrim "$MNT" || true
+fuser -k -M -m "$MNT" 2>/dev/null || true      # processus laissés par les paquets
+sync
 umount -R "$MNT"
+e2fsck -pf "${LOOP}p2" || [[ $? -le 1 ]]
 e2fsck -fn "${LOOP}p2"
 losetup -d "$LOOP"; LOOP=""
 xz -T0 -6 "$IMG"

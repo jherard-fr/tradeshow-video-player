@@ -11,7 +11,7 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
-      - run: sudo apt-get update -qq && sudo apt-get install -y -qq parted xz-utils
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq parted xz-utils psmisc
       - run: sudo bash tools/image/build.sh "$RUNNER_TEMP/out"
       - uses: actions/upload-artifact@v4
         if: github.event_name == 'workflow_dispatch'
