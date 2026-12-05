@@ -294,7 +294,12 @@ const I18N = /*JSON*/{
   "État du {date}": "As of {date}",
   "Le lecteur ne répond pas : rechargez la page.": "The player is not answering: reload the page.",
   "Monter le son": "Volume up",
-  "Baisser le son": "Volume down"
+  "Baisser le son": "Volume down",
+  "État du lecteur": "Player status",
+  "Carte SD": "SD card",
+  "indisponible": "unavailable",
+  "Aucune clé USB": "No USB key",
+  "{used} utilisés sur {total}, {free} libres": "{used} used of {total}, {free} free"
  },
  "server": {
   "JSON invalide": "Invalid JSON",

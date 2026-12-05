@@ -332,3 +332,15 @@ body.is-locked{overflow:hidden}
 .fold__body{padding-top:10px}
 .fold__body[hidden]{display:none}
 a.sheet-link{text-decoration:none;white-space:nowrap}
+/* État du lecteur, en tête des réglages */
+.monitor{display:grid;gap:14px;padding:16px 18px;margin-bottom:6px}
+@media (min-width:560px){.monitor{grid-template-columns:1fr 1fr;column-gap:26px}}
+.meter{display:grid;gap:7px;align-content:start}
+.meter__top{display:flex;justify-content:space-between;gap:12px;font-size:13.5px}
+.meter__top output{font-family:var(--font-mono);font-size:12.5px;color:var(--emerald)}
+.meter[data-level="warm"] output{color:var(--warn)}
+.meter[data-level="warm"] .prep__bar i{background:var(--warn)}
+.meter[data-level="hot"] output{color:var(--danger)}
+.meter[data-level="hot"] .prep__bar i{background:var(--danger)}
+.meter small.muted{margin:0;font-size:12px}
+.meter .scale{margin:3px 0}

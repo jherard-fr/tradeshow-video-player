@@ -215,7 +215,7 @@ Préparée depuis un ordinateur avec Python 3 et Git (commandes utilisées sous 
    `git clone https://github.com/jherard-fr/tradeshow-video-player.git`
    puis `cd tradeshow-video-player`.
 2. Créer au besoin une clé SSH de maintenance : `ssh-keygen -t ed25519 -f $HOME/.ssh/c3vp_pi`
-3. Générer les fichiers : `python tools/prepare_sd.py files carte --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.8.1`
+3. Générer les fichiers : `python tools/prepare_sd.py files carte --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.9.0`
 4. Écrire **Raspberry Pi OS Lite (64-bit)** avec Raspberry Pi Imager en ligne de commande (administrateur sous Windows) :
    `rpi-imager-cli.cmd --cloudinit-userdata carte\user-data --cloudinit-networkconfig carte\network-config image.img.xz \\.\PhysicalDriveN`
    Vérifier soigneusement le numéro du disque : il est entièrement effacé.
@@ -294,7 +294,7 @@ Elle sert à administrer le lecteur par le réseau câblé. Elle est écrite au 
 | **En direct** | Lecture en cours, pause, retour à la boucle, **télécommande virtuelle**, vidéo stand alone (avec un bouton pour la retirer) |
 | **Boutons** | Affectations : libellé, son coupé, retrait ; boutons pause et retour ; **fiche A4 à imprimer** (ou à enregistrer en PDF) avec miniature, titre et bouton de chaque affectation, et le dessin de la télécommande Boxput |
 | **Clé USB** | Relire la clé (les nouveaux fichiers sont signalés), choisir la vidéo stand alone, affecter |
-| **Réglages** | Fondu, pause de fin, volume, mode image, Bluetooth, Wi-Fi, mot de passe d'administration, mises à jour, réglages avancés et diagnostic, redémarrage et extinction |
+| **Réglages** | Fondu, pause de fin, volume, mode image, Bluetooth, Wi-Fi, mot de passe d'administration, mises à jour, réglages avancés et diagnostic, redémarrage et extinction. En tête de page : charge du processeur, température et occupation de la clé USB et de la carte SD. |
 | **À propos** | Présentation du projet |
 
 À la première lecture d'une clé, chaque fichier est analysé et reçoit une vignette : une animation montre l'avancement et les commandes patientent. Cela n'a lieu qu'une fois par fichier.

@@ -227,3 +227,12 @@ class Health:
         except (OSError, ValueError):
             pass
         return {"cpu": cpu, "temp": temp, "warm": self.warm}
+
+
+def storage(path: Path) -> dict | None:
+    """Occupation d'un support, en octets ; None s'il ne répond pas."""
+    try:
+        usage = shutil.disk_usage(path)
+    except OSError:
+        return None
+    return {"total": usage.total, "used": usage.used, "free": usage.free}

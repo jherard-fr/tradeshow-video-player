@@ -61,7 +61,7 @@ function go(view) {
   document.startViewTransition ? document.startViewTransition(show) : show();
   window.scrollTo({ top: 0, behavior: "smooth" });
   history.replaceState(null, "", "#" + view);
-  if (view === "settings") { loadBt(); loadNet(); loadUpd(); loadAuth(); }
+  if (view === "settings") { loadBt(); loadNet(); loadUpd(); loadAuth(); api("GET", "/api/monitor").then(renderMonitor).catch(() => {}); }
 }
 $$(".tab").forEach((tab) => tab.addEventListener("click", () => go(tab.dataset.go)));
 
@@ -87,6 +87,48 @@ const FOLDS = $$('.view[data-view="settings"] > .section-head').map((head) => {
   return { head, body, set };
 });
 function openFold(el) { const f = FOLDS.find((x) => x.head.contains(el) || x.body.contains(el)); if (f) f.set(true); }
+
+/* ---------- état du lecteur, en tête des réglages ---------- */
+const gigabytes = (n) => (n / 1e9).toLocaleString(LANG === "en" ? "en-GB" : "fr-FR", { maximumFractionDigits: n < 1e10 ? 1 : 0 }) + (LANG === "en" ? " GB" : " Go");
+
+function meter(id, text, percent, level, detail) {
+  const el = $(id);
+  $("output", el).textContent = text;
+  el.dataset.level = level || "";
+  const bar = $(".prep__bar i", el);
+  if (bar) bar.style.width = (percent || 0) + "%";
+  const small = $("small", el);
+  if (small) small.textContent = detail || "";
+}
+
+function renderStorage(id, s, absent) {
+  if (!s || !s.total) return meter(id, absent, 0, "", "");
+  const percent = Math.round((s.used / s.total) * 100);
+  meter(id, percent + " %", percent, percent >= 95 ? "hot" : percent >= 85 ? "warm" : "",
+    t("{used} utilisés sur {total}, {free} libres", { used: gigabytes(s.used), total: gigabytes(s.total), free: gigabytes(s.free) }));
+}
+
+function renderMonitor(m) {
+  const unknown = t("indisponible");
+  meter("#mCpu", m.cpu == null ? unknown : m.cpu + " %", m.cpu, "");
+  const warm = m.warm || 70;
+  const scale = $("#mTemp .scale");
+  scale.style.setProperty("--warm", ((warm - 30) / 60) * 100 + "%");
+  $("b", scale).hidden = m.temp == null;
+  if (m.temp != null) $("b", scale).style.left = Math.min(100, Math.max(0, ((m.temp - 30) / 60) * 100)) + "%";
+  meter("#mTemp", m.temp == null ? unknown : m.temp + " °C", 0, m.temp >= 80 ? "hot" : m.temp >= warm ? "warm" : "");
+  renderStorage("#mKey", m.key, t("Aucune clé USB"));
+  renderStorage("#mCard", m.card, unknown);
+}
+
+/* Relevé toutes les trois secondes, seulement quand les réglages sont à l'écran */
+async function watchMonitor() {
+  if (!document.hidden && $('.view[data-view="settings"]').classList.contains("is-active")) {
+    try { renderMonitor(await api("GET", "/api/monitor")); } catch { /* redémarrage ou session fermée */ }
+  }
+  setTimeout(watchMonitor, 3000);
+}
+setTimeout(watchMonitor, 600);
 
 /* ---------- rendu ---------- */
 function renderAll() {

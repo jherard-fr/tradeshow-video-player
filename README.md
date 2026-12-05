@@ -217,7 +217,7 @@ Prepared from a computer with Python 3 and Git (the commands below were used on 
    `git clone https://github.com/jherard-fr/tradeshow-video-player.git`
    then `cd tradeshow-video-player`.
 2. Create an SSH key for maintenance if you do not have one: `ssh-keygen -t ed25519 -f $HOME/.ssh/c3vp_pi`
-3. Generate the files: `python tools/prepare_sd.py files card --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.8.1`
+3. Generate the files: `python tools/prepare_sd.py files card --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.9.0`
 4. Write **Raspberry Pi OS Lite (64-bit)** with the Raspberry Pi Imager command line (as administrator on Windows):
    `rpi-imager-cli.cmd --cloudinit-userdata card\user-data --cloudinit-networkconfig card\network-config image.img.xz \\.\PhysicalDriveN`
    Check the drive number carefully: the whole drive is erased.
@@ -298,7 +298,7 @@ You need it to administer the player over the wired network. It is written at th
 | **Live** | What is playing, pause, back to loop, **virtual remote**, current stand-alone video (with a button to remove it) |
 | **Buttons** | Assignments: label, mute, remove; add pause and back buttons; **printable A4 sheet** (or PDF) with the thumbnail, title and button of each assignment, and a drawing of the Boxput remote |
 | **USB key** | Re-read the key (new files are highlighted), choose the stand-alone video, assign buttons |
-| **Settings** | Fade, end hold, volume, picture mode, Bluetooth, Wi-Fi, administration password, updates, advanced settings and diagnostics, restart and shutdown |
+| **Settings** | Fade, end hold, volume, picture mode, Bluetooth, Wi-Fi, administration password, updates, advanced settings and diagnostics, restart and shutdown. At the top of the page: processor load, temperature and USB key and SD card usage. |
 | **About** | About the project |
 
 The first time a key is read, each file is analysed and gets a thumbnail: an animation shows the progress and the controls wait. This happens once per file.

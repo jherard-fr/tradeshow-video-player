@@ -53,6 +53,9 @@ class AuthWebTest(unittest.IsolatedAsyncioTestCase):
                 r = await c.post("/api/control/pause", headers={"Origin": "http://127.0.0.1"})
                 self.assertEqual(r.status_code, 200)
                 self.assertEqual((await c.get("/api/state", headers={"Origin": "http://evil.example"})).status_code, 200)
+                m = (await c.get("/api/monitor")).json()
+                self.assertEqual(set(m), {"cpu", "temp", "warm", "card", "key"})
+                self.assertGreater(m["card"]["total"], m["card"]["free"])
                 r = await c.post("/api/auth/login", content=b'{"password": "' + b"x" * 70000 + b'"}')
                 self.assertEqual(r.status_code, 413)
 
@@ -70,7 +73,7 @@ class AuthWebTest(unittest.IsolatedAsyncioTestCase):
                 r = await owner.put("/api/auth/password", json={"password": "secret-1"})
                 self.assertEqual(r.status_code, 200)
                 self.assertEqual((await owner.get("/api/state")).status_code, 200)
-                for method, url in (("GET", "/api/state"), ("GET", "/api/events"),
+                for method, url in (("GET", "/api/state"), ("GET", "/api/events"), ("GET", "/api/monitor"),
                                     ("PUT", "/api/auth/password"), ("POST", "/api/update/apply"),
                                     ("POST", "/api/system/poweroff")):
                     self.assertEqual((await other.request(method, url, json={})).status_code, 401, url)

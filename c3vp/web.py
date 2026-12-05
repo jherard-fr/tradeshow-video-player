@@ -568,6 +568,21 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
         return {"player": await engine.player.stats(), "audio_devices": await system.audio_devices(),
                 "remotes": remotes.describe() if remotes else []}
 
+    # ---------- état de la machine ----------
+    machine = system.Health()
+    machine.sample()                 # la charge se mesure d'une lecture à l'autre
+    measured: dict = {"at": 0.0, "value": None}
+
+    @app.get("/api/monitor")
+    async def monitor():
+        # Une mesure toutes les deux secondes au plus, quel que soit le nombre de pages
+        if measured["value"] is None or time.monotonic() - measured["at"] >= 2:
+            value = machine.sample()
+            value["card"] = system.storage(store.path.parent)
+            value["key"] = system.storage(engine.root) if engine.usb else None
+            measured.update(at=time.monotonic(), value=value)
+        return measured["value"]
+
     # ---------- mises à jour ----------
     @app.get("/api/health")
     async def health():
