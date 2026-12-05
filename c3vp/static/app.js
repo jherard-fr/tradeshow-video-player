@@ -407,7 +407,7 @@ $("#btnBtScan").addEventListener("click", async () => {
 $("#btList").addEventListener("click", async (e) => {
   const p = e.target.closest("[data-bt-pair]"), r = e.target.closest("[data-bt-rm]");
   try {
-    if (p) { p.disabled = true; p.textContent = t("Appairage..."); const res = await api("POST", "/api/bt/pair", { mac: p.dataset.btPair }); toast(res.ok ? t("Télécommande appairée") : t("Appairage incomplet, réessayez"), res.ok ? "ok" : "err"); }
+    if (p) { p.disabled = true; p.textContent = t("Appairage..."); await api("POST", "/api/bt/pair", { mac: p.dataset.btPair }); return; }
     if (r) { await api("POST", "/api/bt/remove", { mac: r.dataset.btRm }); toast(t("Appareil oublié"), "ok"); }
   } catch (er) { toast(er.message, "err"); }
   loadBt();
@@ -544,6 +544,17 @@ $("#btnRollback").addEventListener("click", async () => {
   catch (e) { toast(e.message, "err"); }
 });
 
+const PAIR_STEP = { searching: t("Recherche de la télécommande..."), pairing: t("Appairage..."), connecting: t("Connexion..."), done: t("Télécommande appairée"), failed: t("Appairage incomplet : remettez la télécommande en mode appairage et réessayez") };
+let pairStep = null;
+function renderPairing(p) {
+  const box = $("#btStep");
+  box.hidden = !p;
+  if (p) box.textContent = PAIR_STEP[p.step] || p.step;
+  const step = p ? p.step : null;
+  if (step !== pairStep && (step === "done" || step === "failed")) { toast(PAIR_STEP[step], step === "done" ? "ok" : "err"); loadBt(); }
+  pairStep = step;
+}
+
 /* ---------- temps réel (SSE) ---------- */
 function connect() {
   const conn = $("#conn");
@@ -561,6 +572,7 @@ function connect() {
     const newUpdate = d.update && d.update.latest !== S.update?.latest;
     S.status = d.status; S.remotes = d.remotes; S.media.busy = d.busy; S.update = d.update;
     renderUpdateNotice();
+    renderPairing(d.status.pairing);
     if (newUpdate && $('.view[data-view="settings"]').classList.contains("is-active")) loadUpd();
     if (d.status.volume !== undefined) S.settings.volume = d.status.volume;
     renderNow(); renderPads(); renderInputs(); renderSettings();

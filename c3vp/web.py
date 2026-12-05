@@ -431,15 +431,44 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
 
     @app.post("/api/bt/scan")
     async def bt_scan():
-        return {"devices": await system.bt_scan()}
+        await engine.show_pairing("scan")
+        try:
+            return {"devices": await system.bt_scan()}
+        finally:
+            await engine.show_pairing("idle")
+
+    pairing_task: list = [None]
+
+    async def run_pairing(mac: str):
+        steps: asyncio.Queue = asyncio.Queue()
+        job = asyncio.create_task(system.bt_pair(mac, lambda step, name: steps.put_nowait((step, name))))
+        try:
+            while not (job.done() and steps.empty()):
+                try:
+                    await engine.show_pairing(*await asyncio.wait_for(steps.get(), 0.3))
+                except asyncio.TimeoutError:
+                    pass
+            result = job.result()
+            if not result.get("ok"):
+                log.warning("appairage échoué (%s) : %s", result.get("reason"), result.get("log", "")[-600:])
+        except Exception:
+            log.exception("appairage")
+            await engine.show_pairing("failed")
 
     @app.post("/api/bt/pair")
     async def bt_pair(request: Request):
+        """Lance l'appairage et répond aussitôt : il peut durer plus d'une
+        minute, au-delà de la patience d'un navigateur de téléphone."""
         d = await body(request)
+        if pairing_task[0] and not pairing_task[0].done():
+            raise HTTPException(409, "Un appairage est déjà en cours")
         try:
-            return await system.bt_pair(d.get("mac", ""))
+            mac = system._check_mac(d.get("mac", ""))
         except ValueError as e:
             raise HTTPException(400, str(e))
+        await engine.show_pairing("searching")
+        pairing_task[0] = asyncio.create_task(run_pairing(mac))
+        return {"ok": True, "started": True}
 
     @app.post("/api/bt/remove")
     async def bt_remove(request: Request):

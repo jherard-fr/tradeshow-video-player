@@ -180,6 +180,10 @@ On first boot the TV shows the logo screen; if the player is plugged in with a c
 
 An assignment you make always takes priority over the built-in behaviour of a key. A button already assigned cannot be assigned twice: remove the existing assignment first.
 
+### What the TV tells you during setup
+
+As long as no stand-alone video is chosen, the logo screen follows what happens: it first explains how to join the player (Wi-Fi QR code, or network cable), then, **as soon as it sees a phone on its Wi-Fi or a network cable**, shows the matching QR code and address of the setup page. While you pair a remote, a banner at the bottom of the screen shows each step.
+
 ### Tip: use a picture button to show a QR code
 
 The picture function is ideal for a **QR code** (website, brochure, contact form, appointment booking). Put the QR code picture on the USB key, assign it to a button, then **hold the button** while visitors scan it: the video pauses underneath and resumes when you let go. For a longer display, choose *Settings > Pictures > Press to show, press to hide*. Prefer a large code on a plain background, with a margin around it, and test it with a phone from where visitors will stand.

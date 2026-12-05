@@ -8,6 +8,7 @@ import logging
 import re
 import shutil
 
+from . import btpair
 from .config import IS_LINUX
 
 log = logging.getLogger("c3vp.system")
@@ -66,14 +67,15 @@ async def bt_scan(seconds: int = 12) -> list[dict]:
     return await bt_devices()
 
 
-async def bt_pair(mac: str) -> dict:
+async def bt_pair(mac: str, report) -> dict:
+    """Appaire en signalant chaque étape (voir btpair)."""
     mac = _check_mac(mac)
-    steps = []
-    for cmd in (["pair", mac], ["trust", mac], ["connect", mac]):
-        code, out = await run("bluetoothctl", "--timeout", "25", *cmd, timeout=30)
-        steps.append({"cmd": cmd[0], "ok": code == 0 or "successful" in out.lower()
-                      or "already" in out.lower(), "out": out[-400:]})
-    return {"ok": all(s["ok"] for s in steps[1:]), "steps": steps}
+    if not IS_LINUX:                      # démonstration sur PC
+        for step in ("searching", "pairing", "connecting", "done"):
+            report(step, "Télécommande démo")
+            await asyncio.sleep(1)
+        return {"ok": True}
+    return await btpair.pair(mac, report)
 
 
 async def bt_remove(mac: str) -> dict:
@@ -96,6 +98,12 @@ def pick_address(output: str) -> str | None:
 async def lan_address() -> str | None:
     code, out = await run("ip", "-4", "-o", "addr", "show", timeout=3)
     return pick_address(out) if code == 0 else None
+
+
+async def wifi_client() -> bool:
+    """Un appareil est-il connecté au Wi-Fi du lecteur ?"""
+    code, out = await run("iw", "dev", "wlan0", "station", "dump", timeout=3)
+    return code == 0 and "Station " in out
 
 
 # ---------------- Hotspot ----------------

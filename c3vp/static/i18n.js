@@ -6,6 +6,9 @@
 const I18N = /*JSON*/{
  "ui": {
   "Connexion au lecteur": "Connection to the player",
+  "Recherche de la télécommande...": "Looking for the remote...",
+  "Connexion...": "Connecting...",
+  "Appairage incomplet : remettez la télécommande en mode appairage et réessayez": "Pairing incomplete: put the remote back in pairing mode and try again",
   "Mot de passe de l'administration": "Administration password",
   "Mot de passe actuel": "Current password",
   "Nouveau mot de passe (6 caractères minimum)": "New password (at least 6 characters)",
@@ -173,7 +176,6 @@ const I18N = /*JSON*/{
   "Aucun appareil. Lancez une recherche avec la télécommande en mode appairage.": "No device. Search with the remote in pairing mode.",
   "Appairage...": "Pairing...",
   "Télécommande appairée": "Remote paired",
-  "Appairage incomplet, réessayez": "Pairing incomplete, try again",
   "Appareil oublié": "Device forgotten",
   "Périphériques d'entrée actifs": "Active input devices",
   "Actif": "Active",
@@ -254,6 +256,7 @@ const I18N = /*JSON*/{
   "aucun flux vidéo": "no video stream",
   "Automatique": "Automatic",
   "Jeton GitHub invalide": "Invalid GitHub token",
+  "Un appairage est déjà en cours": "A pairing is already in progress",
   "Mot de passe requis": "Password required",
   "Mot de passe incorrect": "Wrong password",
   "Trop d'essais : patientez une minute": "Too many attempts: wait a minute",

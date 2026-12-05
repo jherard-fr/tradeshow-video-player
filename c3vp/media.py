@@ -283,42 +283,32 @@ def countdown_patch(seconds: int, width: int, height: int, out_dir: Path):
     return out, width // 30, max(0, height - h - height // 30), w, h
 
 
-def access_lines(address: str) -> tuple[str, str]:
-    """Consigne affichée sur la TV pour ouvrir l'administration."""
-    if address.startswith("10.42."):       # pas de câble : Wi-Fi du lecteur seul
-        return ("Connect to the player Wi-Fi, then enter",
-                f"http://{address} in your browser to manage the setup.")
-    return ("If the player is connected with a cable, enter",
-            f"http://{address} in your browser to manage the setup.")
-
-
-def stamp_picture(src: Path, address: str, out_dir: Path) -> Path:
-    """Copie PNG d'un écran d'attente avec la consigne d'accès en bas de la
-    colonne de droite."""
-    # La date du fichier source entre dans le nom : après une mise à jour, un
-    # écran logo modifié ne doit pas être masqué par l'ancienne copie
-    stamp = f"v2|{address}|{src.stat().st_mtime_ns}|{src.stat().st_size}"
-    out = out_dir / f"{src.stem}-{hashlib.sha1(stamp.encode()).hexdigest()[:12]}.png"
-    if out.exists():
-        return out
+def banner_patch(lines: tuple[str, ...], width: int, height: int, out_dir: Path):
+    """Bandeau d'information posé en bas de l'écran : (fichier BGRA, x, y, l, h)."""
     from PIL import Image, ImageDraw, ImageFont
-    out_dir.mkdir(parents=True, exist_ok=True)
-    with Image.open(src) as original:
-        im = original.convert("RGB")
-    draw = ImageDraw.Draw(im)
+    size = max(16, height // 30)
     try:
-        font = ImageFont.load_default(size=max(12, im.height // 32))
-    except TypeError:                    # Pillow ancien : petite police fixe
+        font = ImageFont.load_default(size=size)
+    except TypeError:
         font = ImageFont.load_default()
-    middle = im.width * 1320 / 1920
-    for i, line in enumerate(access_lines(address)):
-        x = middle - draw.textlength(line, font=font) / 2
-        draw.text((x, im.height * (925 + 46 * i) / 1080), line, font=font, fill=(236, 239, 234))
-    tmp = out.with_suffix(".tmp")
-    tmp.touch(mode=0o600)
-    im.save(tmp, "PNG", compress_level=1)
-    os.replace(tmp, out)
-    return out
+    w = width                # bande sur toute la largeur
+    h = int(size * 1.5) * len(lines) + size
+    key = hashlib.sha1(f"{lines}|{width}x{height}".encode()).hexdigest()[:16]
+    out = out_dir / f"banner-{key}.bgra"
+    if not out.exists():
+        out_dir.mkdir(parents=True, exist_ok=True)
+        im = Image.new("RGB", (w, h), (11, 16, 14))
+        draw = ImageDraw.Draw(im)
+        draw.line((0, 1, w, 1), fill=(23, 176, 118), width=3)
+        draw.line((0, h - 2, w, h - 2), fill=(23, 176, 118), width=3)
+        for i, text in enumerate(lines):
+            draw.text(((w - font.getlength(text)) / 2, size // 2 + i * int(size * 1.5)), text,
+                      font=font, fill=(236, 239, 234))
+        r, g, b = im.split()
+        tmp = out.with_suffix(".tmp")      # opaque, octets dans l'ordre B,G,R,A
+        tmp.write_bytes(Image.merge("RGBA", (b, g, r, Image.new("L", im.size, 255))).tobytes())
+        os.replace(tmp, out)
+    return out, 0, height - h - height // 40, w, h
 
 
 def stamp_overlay(src: Path, width: int, height: int, text: str, out_dir: Path) -> Path:

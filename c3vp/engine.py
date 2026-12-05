@@ -8,7 +8,7 @@ import time
 from pathlib import Path
 from typing import Callable
 
-from . import media, system, wificard
+from . import media, screens, system, wificard
 from .config import DATA_DIR, LOGO_SCREEN, MEDIA_ROOT, RUN_DIR, Store
 from .player import BasePlayer
 
@@ -28,7 +28,9 @@ PAUSE_KEYS = {28, 96, 164, 207, 272, 352, 353}
 HOME_KEYS = {14, 111}       # retour arrière, suppression
 VOLUME_REPEAT_S = 0.15      # cadence quand la touche reste enfoncée
 VOLUME_SAVE_S = 2.0         # écriture différée : épargne la carte SD
-ADDRESS_CHECK_S = 10.0      # écran logo : l'adresse IP peut arriver ou changer
+ADDRESS_CHECK_S = 3.0       # écran logo : suivi des connexions
+WIFI_HOLD_S = 30.0          # un téléphone en veille disparaît par moments
+BANNER_END_S = 7.0          # durée du dernier message d'appairage
 SPLASH_ADDRESS_S = 3        # au démarrage, le réseau n'est pas toujours prêt
 OVERLAY_DIR = DATA_DIR / "overlays"
 STAMP_DIR = RUN_DIR / "stamped"     # en mémoire vive
@@ -53,6 +55,10 @@ class Engine:
         self._last_volume_step = 0.0
         self._save_task: asyncio.Task | None = None
         self._idle_address: str | None = None   # adresse écrite sur l'écran logo
+        self._idle_key: tuple | None = None      # situation montrée par cet écran
+        self._wifi_seen = float("-inf")
+        self.pairing: dict | None = None         # appairage Bluetooth en cours
+        self._banner_task: asyncio.Task | None = None
         self._address_task: asyncio.Task | None = None
         self.image_key: int | None = None
         self._image_paused_video = False
@@ -82,7 +88,7 @@ class Engine:
             "mode": self.mode, "current": self.current, "current_label": label,
             "current_key": self.current_key, "paused": self.paused,
             "image_key": self.image_key, "usb": self.usb, "last_key": self.last_key,
-            "countdown": self.countdown,
+            "countdown": self.countdown, "pairing": self.pairing,
             "volume": int(self.store.settings.get("volume", 100)), "muted": self.muted,
             "learning": self._learn is not None and not self._learn.done(),
         }
@@ -119,7 +125,7 @@ class Engine:
             self.notify()
             if self._idle_address is None and left % SPLASH_ADDRESS_S == 0:
                 screen = await self._idle_screen()
-                if self._idle_address:
+                if self._idle_address:       # le réseau vient d'arriver
                     await self.player.load(str(screen), loop=True, volume=0)
             await asyncio.sleep(max(0.0, end - (left - 1) - loop.time()))
 
@@ -221,42 +227,81 @@ class Engine:
             return None
         return card
 
-    async def _idle_screen(self) -> Path:
-        self._idle_address = None
-        base = LOGO_SCREEN
+    async def _connection(self) -> tuple:
+        """(lecteur à régler, fiche Wi-Fi, téléphone connecté, adresse)."""
         card = self.wifi_card()
-        if card:
-            try:
-                base = await asyncio.to_thread(wificard.render, card, STAMP_DIR / "wifi")
-            except Exception as e:
-                log.warning("fiche Wi-Fi non affichée : %s", e)
+        setup = not self.store.standalone or bool(card and card.get("once"))
+        address, wifi = None, False
         try:
             address = await system.lan_address()
-            if address:
-                screen = await asyncio.to_thread(media.stamp_picture, base, address, STAMP_DIR)
-                self._idle_address = address
-                return screen
+            if setup:
+                now = time.monotonic()
+                if await system.wifi_client():
+                    self._wifi_seen = now
+                wifi = now - self._wifi_seen < WIFI_HOLD_S
         except Exception as e:      # confort : le logo s'affiche quoi qu'il arrive
-            log.warning("adresse IP non ajoutée : %s", e)
-        return base
+            log.warning("état des connexions inconnu : %s", e)
+        return setup, card, wifi, address
+
+    async def _idle_screen(self) -> Path:
+        situation = await self._connection()
+        self._idle_key, self._idle_address = situation, situation[3]
+        try:
+            base, items = screens.layout(*situation)
+            return await asyncio.to_thread(screens.render, base, items, STAMP_DIR)
+        except Exception as e:
+            log.warning("écran d'attente non composé : %s", e)
+            return LOGO_SCREEN
 
     async def _watch_address(self):
-        """Au démarrage, le réseau arrive souvent après l'écran logo."""
+        """Suit le branchement d'un câble ou d'un téléphone (au démarrage, le
+        réseau arrive souvent après l'écran logo)."""
         while True:
             await asyncio.sleep(ADDRESS_CHECK_S)
             try:
                 await self.refresh_idle_address()
             except Exception:
-                log.exception("suivi de l'adresse IP")
+                log.exception("suivi des connexions")
 
     async def refresh_idle_address(self):
         if self.mode != "idle":
             return
-        address = await system.lan_address()
+        situation = await self._connection()
         # Vérifié après l'attente : ne jamais interrompre une action en cours
         busy = self._task is not None and not self._task.done()
-        if address and address != self._idle_address and self.mode == "idle" and not busy:
+        if situation != self._idle_key and self.mode == "idle" and not busy:
             await self._run(self._show_idle())
+
+    # ---------- appairage Bluetooth, raconté sur la TV ----------
+    async def show_pairing(self, step: str, name: str = ""):
+        who = name or "your remote"
+        lines = {
+            "scan": ("Searching for Bluetooth remotes...", "Put your remote in pairing mode."),
+            "searching": (f"Looking for {who}...", "Keep the remote in pairing mode, close to the player."),
+            "pairing": (f"Pairing with {who}...", "This can take up to a minute."),
+            "connecting": (f"Connecting {who}...",),
+            "done": (f"Remote connected: {who}",),
+            "failed": ("Pairing failed.", "Put the remote in pairing mode and try again."),
+        }.get(step)
+        if self._banner_task and not self._banner_task.done():
+            self._banner_task.cancel()
+        final = step in ("done", "failed", None)
+        self.pairing = None if step in ("scan", "idle") else {"step": step, "name": name}
+        self.notify()
+        if not lines:
+            await self.player.hide_banner()
+            return
+        try:
+            patch = await asyncio.to_thread(media.banner_patch, lines, self.player.width,
+                                            self.player.height, STAMP_DIR / "banner")
+            await self.player.show_banner(*patch)
+        except Exception as e:      # confort : l'appairage continue sans le bandeau
+            log.warning("bandeau d'appairage non affiché : %s", e)
+        if final:
+            async def later():
+                await asyncio.sleep(BANNER_END_S)
+                await self.player.hide_banner()
+            self._banner_task = asyncio.create_task(later())
 
     async def _go_standalone(self, fade: bool = True):
         sa = self.store.standalone

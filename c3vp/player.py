@@ -37,6 +37,8 @@ class BasePlayer:
     async def show_overlay(self, bgra: Path) -> None: ...
     async def show_countdown(self, bgra: Path, x: int, y: int, w: int, h: int) -> None: ...
     async def hide_countdown(self) -> None: ...
+    async def show_banner(self, bgra: Path, x: int, y: int, w: int, h: int) -> None: ...
+    async def hide_banner(self) -> None: ...
     async def hide_overlay(self) -> None: ...
     async def stats(self) -> dict: return {}
     async def time_remaining(self) -> float | None: return None
@@ -113,6 +115,12 @@ class FakePlayer(BasePlayer):
 
     async def hide_countdown(self):
         self.log.append(("countdown_off",))
+
+    async def show_banner(self, bgra, x, y, w, h):
+        self.log.append(("banner", Path(bgra).name))
+
+    async def hide_banner(self):
+        self.log.append(("banner_off",))
 
     async def show_overlay(self, bgra):
         self.overlay = bgra
@@ -195,6 +203,7 @@ class MpvError(RuntimeError):
 class MpvPlayer(BasePlayer):
     OVERLAY_ID = 1
     COUNTDOWN_ID = 2
+    BANNER_ID = 3
 
     def __init__(self):
         super().__init__()
@@ -485,6 +494,18 @@ class MpvPlayer(BasePlayer):
             await self.command("overlay-add", self.COUNTDOWN_ID, x, y, str(bgra), 0, "bgra", w, h, w * 4)
         except MpvError as e:
             log.warning("compte à rebours impossible : %s", e)
+
+    async def show_banner(self, bgra: Path, x: int, y: int, w: int, h: int):
+        try:
+            await self.command("overlay-add", self.BANNER_ID, x, y, str(bgra), 0, "bgra", w, h, w * 4)
+        except MpvError as e:
+            log.warning("bandeau impossible : %s", e)
+
+    async def hide_banner(self):
+        try:
+            await self.command("overlay-remove", self.BANNER_ID)
+        except MpvError:
+            pass
 
     async def hide_countdown(self):
         try:

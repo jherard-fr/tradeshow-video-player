@@ -176,6 +176,10 @@ Au premier démarrage, la TV affiche l'écran au logo ; si le lecteur est relié
 
 Une affectation que vous faites reste toujours prioritaire sur l'effet d'origine d'une touche. Un bouton déjà affecté est refusé : retirer d'abord l'affectation existante.
 
+### Ce que la TV indique pendant le réglage
+
+Tant qu'aucune vidéo stand alone n'est choisie, l'écran au logo suit ce qui se passe : il explique d'abord comment rejoindre le lecteur (QR code du Wi-Fi, ou câble réseau), puis, **dès qu'il voit un téléphone sur son Wi-Fi ou un câble réseau**, affiche le QR code et l'adresse de la page de réglage qui conviennent. Pendant l'appairage d'une télécommande, un bandeau en bas de l'écran montre chaque étape.
+
 ### Astuce : un bouton image pour montrer un QR code
 
 La fonction image est idéale pour afficher un **QR code** (site web, plaquette, formulaire de contact, prise de rendez-vous). Placer l'image du QR code sur la clé USB, l'affecter à un bouton, puis **maintenir le bouton** pendant que les visiteurs scannent : la vidéo se met en pause dessous et reprend au relâchement. Pour un affichage plus long, choisir *Réglages > Images > Un appui affiche, un appui masque*. Préférer un code grand, sur fond uni, avec une marge autour, et le tester avec un téléphone depuis la place des visiteurs.
