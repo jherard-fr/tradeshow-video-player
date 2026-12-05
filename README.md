@@ -6,6 +6,8 @@ A self-contained video player for trade shows, shop windows, receptions and exhi
 
 Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player.crystal-trois.com](https://video-player.crystal-trois.com)
 
+![The loop on the TV, and the phone interface: live view and USB key](docs/overview-en.jpg)
+
 ## Features
 
 - **[Portrait screens](#portrait-screens)**: copy videos and pictures as they are, the player rotates them itself.

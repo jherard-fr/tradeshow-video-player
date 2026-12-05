@@ -6,6 +6,8 @@ Un lecteur vidéo autonome pour salons, vitrines, accueils et expositions : un R
 
 Une réalisation de [Crystal Trois](https://crystal-trois.com) - [video-player.crystal-trois.com](https://video-player.crystal-trois.com)
 
+![La boucle sur le téléviseur, et l'interface au téléphone : en direct et clé USB](docs/overview-fr.jpg)
+
 ## Fonctions
 
 - Une **vidéo stand alone** démarre à l'allumage et tourne en boucle à l'infini, avec un fondu au noir entre deux répétitions.
