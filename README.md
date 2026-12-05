@@ -271,7 +271,7 @@ You need it to administer the player over the wired network. It is written at th
 | Tab | Use |
 |---|---|
 | **Live** | What is playing, pause, back to loop, **virtual remote**, current stand-alone video (with a button to remove it) |
-| **Buttons** | Assignments: label, mute, remove; add pause and back buttons |
+| **Buttons** | Assignments: label, mute, remove; add pause and back buttons; **printable A4 sheet** (or PDF) with the thumbnail, title and button of each assignment, and a drawing of the Boxput remote |
 | **USB key** | Re-read the key (new files are highlighted), choose the stand-alone video, assign buttons |
 | **Settings** | Fade, end hold, volume, picture mode, Bluetooth, Wi-Fi, administration password, updates, advanced settings and diagnostics, restart and shutdown |
 | **About** | About the project |

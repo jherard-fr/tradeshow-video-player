@@ -331,3 +331,4 @@ body.is-locked{overflow:hidden}
 .fold:not(.is-open) p,.fold:not(.is-open) .btn{display:none}
 .fold__body{padding-top:10px}
 .fold__body[hidden]{display:none}
+a.sheet-link{text-decoration:none;white-space:nowrap}

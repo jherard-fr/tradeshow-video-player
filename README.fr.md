@@ -267,7 +267,7 @@ Elle sert à administrer le lecteur par le réseau câblé. Elle est écrite au 
 | Onglet | Usage |
 |---|---|
 | **En direct** | Lecture en cours, pause, retour à la boucle, **télécommande virtuelle**, vidéo stand alone (avec un bouton pour la retirer) |
-| **Boutons** | Affectations : libellé, son coupé, retrait ; boutons pause et retour |
+| **Boutons** | Affectations : libellé, son coupé, retrait ; boutons pause et retour ; **fiche A4 à imprimer** (ou à enregistrer en PDF) avec miniature, titre et bouton de chaque affectation, et le dessin de la télécommande Boxput |
 | **Clé USB** | Relire la clé (les nouveaux fichiers sont signalés), choisir la vidéo stand alone, affecter |
 | **Réglages** | Fondu, pause de fin, volume, mode image, Bluetooth, Wi-Fi, mot de passe d'administration, mises à jour, réglages avancés et diagnostic, redémarrage et extinction |
 | **À propos** | Présentation du projet |

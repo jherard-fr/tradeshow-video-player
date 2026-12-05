@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiche des boutons</title>
+<link rel="icon" href="/img/favicon.png">
+<link rel="stylesheet" href="/fiche.css">
+</head>
+<body>
+<div class="bar">
+  <a class="bar__btn" href="/#buttons">Retour</a>
+  <label class="bar__check" id="remoteChoice"><input type="checkbox" id="showRemote"> <span>Dessin de la télécommande Boxput</span></label>
+  <div class="bar__lang" role="group" aria-label="Langue de l'interface"><button type="button" data-lang="fr" lang="fr">FR</button><button type="button" data-lang="en" lang="en">EN</button></div>
+  <button type="button" class="bar__btn bar__btn--main" id="print" disabled>Imprimer ou enregistrer en PDF</button>
+</div>
+<p class="hint" id="hint">Format A4. Pour obtenir un fichier PDF, choisissez « Enregistrer au format PDF » dans la fenêtre d'impression.</p>
+
+<main class="sheet" id="sheet">
+  <header class="sheet__head">
+    <div>
+      <h1>Les boutons de la télécommande</h1>
+      <p id="when"></p>
+    </div>
+    <div class="brand">Crystal Trois<small>Tradeshow Video Player</small></div>
+  </header>
+  <section id="loop" class="loop" hidden></section>
+  <div class="cols" id="cols">
+    <figure class="remote" id="remote" hidden></figure>
+    <div>
+      <ol class="list" id="list"></ol>
+      <section id="builtin" class="builtin" hidden>
+        <h2>Fonctions d'origine</h2>
+        <ul id="builtinList"></ul>
+      </section>
+    </div>
+  </div>
+</main>
+<script src="/i18n.js" defer></script>
+<script src="/fiche.js" defer></script>
+</body>
+</html>

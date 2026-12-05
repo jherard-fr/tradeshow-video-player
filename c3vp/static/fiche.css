@@ -1,0 +1,54 @@
+/* Fiche A4 des boutons de la télécommande */
+@font-face{font-family:"Instrument Sans";src:url(/fonts/instrument-sans-latin-wght-normal.woff2) format("woff2");font-weight:400 700}
+@font-face{font-family:"Fraunces";src:url(/fonts/fraunces-latin-wght-normal.woff2) format("woff2");font-weight:100 900}
+@page{size:A4;margin:10mm}
+*{box-sizing:border-box;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+[hidden]{display:none!important}
+body{margin:0;background:#0b100e;color:#101815;font:10pt/1.35 "Instrument Sans","Helvetica Neue",Arial,sans-serif}
+h1,h2{font-family:"Fraunces",Georgia,serif;font-weight:500;margin:0}
+.bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:center;padding:14px;color:#eceFea;font-size:14px}
+.bar__btn,.bar__lang button{border:1px solid rgba(236,239,234,.25);background:none;color:#eceFea;border-radius:10px;padding:9px 14px;font:inherit;text-decoration:none;cursor:pointer}
+.bar__btn--main{background:#17b076;border-color:#17b076;color:#06140e;font-weight:600}
+.bar__btn:disabled{opacity:.5}
+.bar__check{display:flex;gap:7px;align-items:center}
+.bar__lang{display:flex;gap:4px}
+.bar__lang button.is-on{border-color:#17b076}
+.hint{margin:0 16px 14px;text-align:center;color:#a7b3ab;font-size:12.5px}
+
+.sheet{width:190mm;min-height:277mm;margin:6mm auto 12mm;padding:0;background:#fff;box-shadow:0 0 0 6mm #fff,0 10px 40px rgba(0,0,0,.5)}
+.sheet__head{display:flex;justify-content:space-between;align-items:flex-end;gap:8mm;border-bottom:.6mm solid #0e5e45;padding-bottom:3mm;margin-bottom:4mm}
+.sheet__head h1{font-size:19pt}
+.sheet__head p{margin:1mm 0 0;color:#5b6862;font-size:8.5pt}
+.brand{text-align:right;font-family:"Fraunces",Georgia,serif;font-size:12pt;white-space:nowrap}
+.brand small{display:block;font-family:"Instrument Sans",Arial,sans-serif;font-size:7pt;letter-spacing:.12em;text-transform:uppercase;color:#0e5e45}
+
+.loop{display:flex;gap:4mm;align-items:center;border:.3mm solid #cfd8d2;border-radius:3mm;padding:2.5mm;margin-bottom:4mm}
+.cols{display:block}
+.cols.with-remote{display:grid;grid-template-columns:58mm 1fr;gap:5mm;align-items:start}
+.remote{margin:0}
+.remote svg{display:block;width:100%;height:auto}
+
+.list{list-style:none;margin:0;padding:0;display:grid;gap:2.5mm}
+.item{display:flex;gap:3mm;align-items:center;border:.3mm solid #cfd8d2;border-radius:3mm;padding:2.2mm;break-inside:avoid}
+.num{flex:none;width:7mm;height:7mm;border-radius:50%;background:#0e5e45;color:#fff;display:grid;place-items:center;font-weight:700;font-size:9.5pt}
+.thumb{flex:none;width:30mm;height:17mm;border-radius:1.5mm;background:#101815;object-fit:contain}
+.thumb--icon{display:grid;place-items:center;color:#fff;font-size:15pt}
+.text{flex:1;min-width:0}
+.text b{display:block;font-size:11.5pt;overflow-wrap:anywhere}
+.text small{display:block;color:#5b6862;font-size:7.8pt;overflow-wrap:anywhere}
+.key{flex:none;width:23mm;display:grid;justify-items:center;gap:1mm;text-align:center;font-size:8pt;font-weight:600}
+.key svg{width:10mm;height:10mm}
+.cap{display:inline-block;border:.35mm solid #101815;border-radius:2mm;padding:1.2mm 2mm;font-weight:700;font-size:8.5pt;overflow-wrap:anywhere}
+
+.builtin{margin-top:4mm;break-inside:avoid}
+.builtin h2{font-size:11pt;margin-bottom:2mm}
+.builtin ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:1fr 1fr;gap:1.8mm}
+.builtin li{display:flex;gap:2mm;align-items:center;font-size:8.5pt}
+.builtin svg{flex:none;width:7mm;height:7mm}
+.empty{border:.3mm dashed #cfd8d2;border-radius:3mm;padding:6mm;text-align:center;color:#5b6862}
+
+@media print{
+  body{background:#fff}
+  .bar,.hint{display:none!important}
+  .sheet{width:auto;min-height:0;margin:0;box-shadow:none;zoom:1!important}
+}

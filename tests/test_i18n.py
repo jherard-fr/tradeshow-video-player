@@ -11,7 +11,7 @@ STATIC = ROOT / "static"
 # Identiques dans les deux langues
 SAME = {"Tradeshow Video Player", "Crystal Trois", "Stand alone", "5 GHz",
         "FR", "EN", "drm", "auto-safe", "github_pat_...",
-        "crystal-trois.com", "Minitel GPT", "M-TrackR", "Listen AI Pro", "Ideat-IA"}
+        "crystal-trois.com", "BOXPUT", "Minitel GPT", "M-TrackR", "Listen AI Pro", "Ideat-IA"}
 PLACEHOLDER = re.compile(r"\{(\w+)\}")
 
 
@@ -86,12 +86,13 @@ def pattern(key):
 class TranslationTest(unittest.TestCase):
     def test_page(self):
         page = PageTexts()
-        page.feed((STATIC / "index.html").read_text(encoding="utf-8"))
+        for name in ("index.html", "fiche.html"):
+            page.feed((STATIC / name).read_text(encoding="utf-8"))
         missing = {s for s in page.texts - SAME - set(dictionary()["ui"]) if re.search("[A-Za-z]{2}", s)}
         self.assertEqual(missing, set())
 
     def test_script(self):
-        source = (STATIC / "app.js").read_text(encoding="utf-8")
+        source = "".join((STATIC / n).read_text(encoding="utf-8") for n in ("app.js", "fiche.js"))
         keys = set(re.findall(r'\bt\("((?:[^"\\]|\\.)*)"', source))
         keys |= {k.replace("\\'", "'") for k in re.findall(r"\bt\('((?:[^'\\]|\\.)*)'", source)}
         self.assertGreater(len(keys), 60)
