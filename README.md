@@ -15,10 +15,10 @@ Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player
 - A **stand-alone video** starts at power-up and loops forever, with a fade to black between repeats.
 - Each **remote button** can launch a video. When it ends, the last frame is held briefly, then the player fades back to the stand-alone loop.
 - A button can show a **picture from the USB key while it is held**.
-- Pause, back to loop, volume and mute from the remote.
+- **Sound from the remote**: volume up, volume down and mute, without opening the interface. Pause and back to loop too.
 - Adjustable fade duration and end hold; mute globally or per video.
 - Web administration (English and French), from a phone over the player's own **Wi-Fi hotspot** (scan the QR code shown on the TV, or browse to http://10.42.0.1), or from **any device on your local network** when the player is plugged in with an **Ethernet cable**.
-- **Updates from GitHub**: the interface announces a new version, shows what it contains and installs it, with self-test, health check and **automatic rollback**.
+- **[One-click updates](#updates)**: when the player is plugged in with an Ethernet cable, the interface announces the latest release published on GitHub, shows what it contains and installs it with a single press, with self-test, health check and **automatic rollback**.
 - At power-up, and whenever there is no stand-alone video or USB key, the screen shows the logo, a QR code and the **player's IP address**; at power-up a 15 second countdown precedes the video.
 - Optional **administration password**, created in the web interface.
 
@@ -349,7 +349,7 @@ Add `-r 30` (or `-r 25`) for a 50 or 60 fps source.
 
 ## Updates
 
-Plug an Ethernet cable into the player. It looks for a new release by itself (shortly after start-up, then every few hours); the interface then shows a banner. Open it to read **what the update contains**, and press **Install**. *Settings > Updates > Search* looks immediately.
+The player updates to the latest release **in one click**, as soon as it reaches the Internet through an Ethernet cable. Plug the cable in: it looks for a new release by itself (shortly after start-up, then every few hours); the interface then shows a banner. Open it to read **what the update contains**, and press **Install**. *Settings > Updates > Search* looks immediately.
 
 The new version is downloaded, self-tested, switched in and health checked. **If any step fails, the running version is kept or restored.** The three latest versions stay on the card, and a button rolls back manually.
 

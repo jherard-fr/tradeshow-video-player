@@ -11,14 +11,14 @@ Une réalisation de [Crystal Trois](https://crystal-trois.com) - [video-player.c
 - Une **vidéo stand alone** démarre à l'allumage et tourne en boucle à l'infini, avec un fondu au noir entre deux répétitions.
 - Chaque **bouton de la télécommande** peut lancer une vidéo. À la fin, courte pause sur la dernière image, puis fondu et retour à la boucle.
 - Un bouton peut afficher une **image de la clé USB tant qu'il est enfoncé**.
-- Pause, retour à la boucle, volume et son coupé depuis la télécommande.
+- **Son réglable à la télécommande** : volume plus, volume moins et son coupé, sans passer par l'interface. Pause et retour à la boucle aussi.
 - Durée du fondu et pause de fin réglables ; son coupé global ou par vidéo.
 - **[Écran en portrait](#écran-en-portrait)** : les vidéos et les images se copient telles quelles, le lecteur les pivote lui-même.
 - **[Fiche des boutons à imprimer](#fiche-des-boutons-à-imprimer)** : une page A4 avec les miniatures, les titres et le dessin de la télécommande, enregistrable en PDF depuis un téléphone.
 - **[Détection automatique de la connexion](#détection-automatique-de-la-connexion)** : la TV indique seule quoi faire selon qu'un téléphone ou un câble réseau est branché.
 - **[Installation simplifiée](#installation-simplifiée)** : une image de carte SD prête à l'emploi, sans ligne de commande.
 - Administration web (français et anglais) depuis un téléphone par le **Wi-Fi du lecteur** (en scannant le QR code affiché sur la TV, ou à l'adresse http://10.42.0.1), ou depuis **tout appareil du réseau local** quand le lecteur est relié par un **câble Ethernet**.
-- **Mises à jour depuis GitHub** : l'interface annonce une nouvelle version, montre son contenu et l'installe, avec autotest, contrôle de santé et **retour arrière automatique**.
+- **[Mise à jour en un clic](#mises-à-jour)** : quand le lecteur est relié par un câble Ethernet, l'interface annonce la dernière version publiée sur GitHub, montre son contenu et l'installe d'un seul appui, avec autotest, contrôle de santé et **retour arrière automatique**.
 - À l'allumage, et tant qu'il n'y a pas de vidéo stand alone ou de clé USB, l'écran montre le logo, un QR code et **l'adresse IP du lecteur** ; à l'allumage, un compte à rebours de 15 secondes précède la vidéo.
 - **Mot de passe d'administration** facultatif, créé dans l'interface web.
 
@@ -345,7 +345,7 @@ Ajouter `-r 30` (ou `-r 25`) pour une source en 50 ou 60 images/s.
 
 ## Mises à jour
 
-Brancher un câble Ethernet sur le lecteur. Il recherche seul une nouvelle version (peu après le démarrage, puis toutes les quelques heures) et l'interface affiche une bannière. L'ouvrir pour lire **ce que contient la mise à jour**, puis **Installer**. *Réglages > Mises à jour > Rechercher* interroge immédiatement.
+Le lecteur se met à jour avec la dernière version **d'un clic**, dès qu'il est relié à Internet par un câble Ethernet. Brancher le câble : il recherche seul une nouvelle version (peu après le démarrage, puis toutes les quelques heures) et l'interface affiche une bannière. L'ouvrir pour lire **ce que contient la mise à jour**, puis **Installer**. *Réglages > Mises à jour > Rechercher* interroge immédiatement.
 
 La nouvelle version est téléchargée, testée, mise en service et contrôlée. **Au moindre échec, la version en service est conservée ou remise en place.** Les trois dernières versions restent sur la carte, et un bouton permet de revenir en arrière.
 
