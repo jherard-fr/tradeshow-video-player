@@ -71,8 +71,8 @@ The player works with a TV or monitor mounted vertically. Videos and pictures ar
 ### Getting started
 
 1. In *Settings > Screen orientation*, pick the direction the screen is turned.
-2. Check on the TV that the logo is upright; if not, pick the other direction.
-3. Let the preparation finish.
+2. The TV shows a **test screen**: an arrow and the word TOP. The setup page asks you to confirm it is upright; otherwise try the other direction or go back to landscape.
+3. Only after you confirm does the video preparation start. Let it finish.
 
 ### What the player does
 
@@ -217,7 +217,7 @@ Prepared from a computer with Python 3 and Git (the commands below were used on 
    `git clone https://github.com/jherard-fr/tradeshow-video-player.git`
    then `cd tradeshow-video-player`.
 2. Create an SSH key for maintenance if you do not have one: `ssh-keygen -t ed25519 -f $HOME/.ssh/c3vp_pi`
-3. Generate the files: `python tools/prepare_sd.py files card --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.9.0`
+3. Generate the files: `python tools/prepare_sd.py files card --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.9.1`
 4. Write **Raspberry Pi OS Lite (64-bit)** with the Raspberry Pi Imager command line (as administrator on Windows):
    `rpi-imager-cli.cmd --cloudinit-userdata card\user-data --cloudinit-networkconfig card\network-config image.img.xz \\.\PhysicalDriveN`
    Check the drive number carefully: the whole drive is erased.

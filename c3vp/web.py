@@ -31,7 +31,8 @@ BODY_LIMIT = 64 * 1024                                  # aucune demande n'a bes
 OPEN_API = {"/api/health", "/api/auth", "/api/auth/login"}   # sans mot de passe
 PREPARING = "Préparation des vidéos pour le portrait en cours : patientez ou revenez en paysage"
 # Ce qui reste possible pendant la préparation : orientation, accès, redémarrage
-OPEN_WHILE_PREPARING = ("/api/settings", "/api/auth", "/api/system/", "/api/report/")
+OPEN_WHILE_PREPARING = ("/api/settings", "/api/auth", "/api/system/", "/api/report/", "/api/orientation/")
+CONFIRMING = "Confirmez d'abord le sens de l'écran, ou revenez en paysage"
 HW_KEYS = {"hwdec", "vo", "gpu_context", "audio_device", "drm_mode", "fade_method"}
 
 
@@ -116,9 +117,10 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
             resp = JSONResponse({"error": "Requête refusée : elle vient d'une autre page"}, status_code=403)
         elif path.startswith("/api/") and path not in OPEN_API and not signed_in(request):
             resp = JSONResponse({"error": "Mot de passe requis"}, status_code=401)
-        elif (engine.preparing and request.method not in ("GET", "HEAD") and path.startswith("/api/")
+        elif (engine.unavailable and request.method not in ("GET", "HEAD") and path.startswith("/api/")
                 and not path.startswith(OPEN_WHILE_PREPARING)):
-            resp = JSONResponse({"error": PREPARING}, status_code=409)
+            resp = JSONResponse({"error": CONFIRMING if engine.awaiting_confirmation else PREPARING},
+                                status_code=409)
         else:
             resp = await call_next(request)
         if path.startswith("/api/"):
@@ -440,14 +442,18 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
     @app.put("/api/settings")
     async def put_settings(request: Request):
         d = await body(request)
-        if engine.preparing and set(d) - {"orientation"}:
-            raise HTTPException(409, PREPARING)
+        if engine.unavailable and set(d) - {"orientation"}:
+            raise HTTPException(409, CONFIRMING if engine.awaiting_confirmation else PREPARING)
+        d.pop("orientation_confirmed", None)          # seule la confirmation le change
         before = {k: store.settings.get(k) for k in HW_KEYS}
         before_orientation = store.settings.get("orientation")
         try:
             store.update_settings(d)
         except ValueError as e:
             raise HTTPException(400, str(e))
+        if before_orientation != store.settings.get("orientation"):
+            # Tout passage en portrait attend la validation de la mire
+            store.update_settings({"orientation_confirmed": store.settings.get("orientation") == "landscape"})
         after = {k: store.settings.get(k) for k in HW_KEYS}
         if before != after and hasattr(engine.player, "restart_with"):
             await engine.player.restart_with(store.settings)
@@ -458,6 +464,11 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
                 engine.muted = False
             await engine.apply_volume()
         engine.notify()
+        return full_state()
+
+    @app.post("/api/orientation/confirm")
+    async def confirm_orientation():
+        await engine.confirm_orientation()
         return full_state()
 
     @app.post("/api/report/ack")

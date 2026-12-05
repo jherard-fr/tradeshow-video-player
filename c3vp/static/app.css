@@ -344,3 +344,4 @@ a.sheet-link{text-decoration:none;white-space:nowrap}
 .meter[data-level="hot"] .prep__bar i{background:var(--danger)}
 .meter small.muted{margin:0;font-size:12px}
 .meter .scale{margin:3px 0}
+.confirm__acts{display:grid;gap:10px;margin-top:4px}

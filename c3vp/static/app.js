@@ -18,7 +18,7 @@ const ICON = {
   sound: '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
 };
 const ACTION_LABEL = { video: t("Vidéo"), image: t("Image tenue"), pause: t("Pause"), home: t("Retour stand alone") };
-const MODE_LABEL = { boot: t("Démarrage"), idle: t("En attente"), standalone: t("Stand alone en boucle"), manual: t("Vidéo lancée"), end_pause: t("Fin de vidéo"), preparing: t("Préparation") };
+const MODE_LABEL = { boot: t("Démarrage"), idle: t("En attente"), standalone: t("Stand alone en boucle"), manual: t("Vidéo lancée"), end_pause: t("Fin de vidéo"), preparing: t("Préparation"), confirm: t("Sens à confirmer") };
 
 let S = null;          // état complet renvoyé par l'API
 let filter = "new";
@@ -197,11 +197,16 @@ function renderPrep() {
   const failed = c ? c.failed : [];
   $("#prep").hidden = !failed.length;
   $("#prepText").textContent = failed.map((f) => t(f.reason === "space" ? "Place insuffisante sur la carte pour {file}" : "Conversion impossible de {file}", { file: base(f.path) })).join(" - ");
+  const confirming = !!S.status.confirm;
+  if (confirming) closeSheet();
+  const wasConfirming = !$("#confirmView").hidden;
+  $("#confirmView").hidden = !confirming;
+  if (wasConfirming && !confirming) load();
   const locked = !!S.status.preparing;
   const wasLocked = !$("#lock").hidden;
   $("#lock").hidden = !locked;
-  document.body.classList.toggle("is-locked", locked);
-  $("#app").inert = locked;
+  document.body.classList.toggle("is-locked", locked || confirming);
+  $("#app").inert = locked || confirming;
   renderReport();
   if (wasLocked && !locked) load();
   if (!locked || !c) return;
@@ -247,11 +252,15 @@ $("#reportOk").addEventListener("click", () => api("POST", "/api/report/ack").th
 function setOrientation(value) {
   api("PUT", "/api/settings", { orientation: value }).then(setState).catch((e) => toast(e.message, "err"));
 }
+const otherDirection = () => (S.settings.orientation === "portrait_right" ? "portrait_left" : "portrait_right");
+$("#confirmYes").addEventListener("click", () => api("POST", "/api/orientation/confirm").then(setState).catch((e) => toast(e.message, "err")));
+$("#confirmFlip").addEventListener("click", () => setOrientation(otherDirection()));
+$("#confirmCancel").addEventListener("click", () => setOrientation("landscape"));
 $("#lockCancel").addEventListener("click", () => {
   if (confirm(t("Arrêter la préparation et revenir en paysage ?"))) setOrientation("landscape");
 });
 $("#lockFlip").addEventListener("click", () => {
-  if (confirm(t("Changer de sens ? La préparation recommence."))) setOrientation(S.settings.orientation === "portrait_right" ? "portrait_left" : "portrait_right");
+  if (confirm(t("Changer de sens ? La préparation recommence."))) setOrientation(otherDirection());
 });
 
 function keyCap(b) {

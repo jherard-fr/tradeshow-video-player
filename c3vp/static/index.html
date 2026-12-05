@@ -119,7 +119,7 @@
         <button data-v="portrait_right">Portrait, tourné vers la droite</button>
         <button data-v="portrait_left">Portrait, tourné vers la gauche</button>
       </div>
-      <small class="muted">Au changement, l'écran au logo reparaît quelques secondes : il doit être à l'endroit, sinon choisissez l'autre sens.</small>
+      <small class="muted">En portrait, la TV affiche d'abord une mire : confirmez ici qu'elle est à l'endroit avant que la préparation des vidéos ne commence.</small>
       <small class="muted">En portrait, le lecteur prépare lui-même une copie pivotée de chaque vidéo affectée, une seule fois : comptez trois à quatre fois sa durée en 1080p. Pendant la préparation, le lecteur est indisponible.</small>
       <small class="muted">Les copies sont rangées sur la clé USB, dans le dossier caché .c3vp-portrait. Vos fichiers ne sont jamais modifiés.</small>
     </article>
@@ -320,10 +320,23 @@
       <div class="gauge" id="cpuGauge"><div class="lock__row"><span>Processeur</span><small id="cpuValue"></small></div><div class="prep__bar"><i id="cpuBar"></i></div></div>
       <div class="gauge" id="tempGauge"><div class="lock__row"><span>Température</span><small id="tempValue"></small></div><div class="scale"><b id="tempMark"></b></div><small class="muted" id="tempText"></small></div>
     </div>
-    <small class="muted">La TV doit montrer le logo à l'endroit. S'il est à l'envers, inversez le sens.</small>
     <div class="row row--end">
       <button type="button" class="btn btn--ghost" id="lockFlip">Inverser le sens</button>
       <button type="button" class="btn" id="lockCancel">Annuler et revenir en paysage</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sens de l'écran à confirmer avant toute préparation -->
+<div class="lock" id="confirmView" hidden>
+  <div class="lock__panel card" role="alertdialog" aria-modal="true" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">Le sens de l'écran est-il bon ?</h2>
+    <p class="muted">Regardez la TV : la flèche doit pointer vers le haut, avec le mot TOP lisible à l'endroit.</p>
+    <p class="muted">Aucune vidéo n'est préparée avant votre confirmation.</p>
+    <div class="confirm__acts">
+      <button type="button" class="btn btn--primary" id="confirmYes">Oui, elle est à l'endroit</button>
+      <button type="button" class="btn" id="confirmFlip">Non, essayer l'autre sens</button>
+      <button type="button" class="btn btn--ghost" id="confirmCancel">Annuler et revenir en paysage</button>
     </div>
   </div>
 </div>

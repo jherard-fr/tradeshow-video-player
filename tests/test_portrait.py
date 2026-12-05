@@ -115,6 +115,14 @@ class ScreenTest(unittest.TestCase):
             self.assertTrue(0 <= x and x + w <= 1920 and 0 <= y and y + h <= 1080, (x, y, w, h))
             self.assertEqual(out.stat().st_size, w * h * 4)
 
+    def test_confirmation_screen(self):
+        out = screens.render(*screens.test_layout("192.168.1.20"), self.dir, RIGHT)
+        with Image.open(out) as im:
+            seen = rotate(im.convert("RGB"), 360 - RIGHT)          # tel que vu par le public
+        self.assertEqual(seen.size, (1080, 1920))
+        self.assertEqual(seen.getpixel((540, 800)), screens.GREEN)     # pointe de la flèche en haut
+        self.assertNotEqual(seen.getpixel((440, 790)), screens.GREEN)
+
     def test_idle_screens(self):
         card = {"ssid": "Lecteur-AB12", "password": "abcdefgh23"}
         for layout in (screens.layout(True, card, False, "10.42.0.1"),
@@ -322,6 +330,34 @@ class PortraitEngineTest(unittest.IsolatedAsyncioTestCase):
         await switch("portrait_right")
         (self.engine.root / "boucle.mp4").write_bytes(b"nouvelle version")   # remplacé sur la clé
         await self.until(lambda: len(self.rot.started) == 5)
+
+    async def test_nothing_is_converted_before_the_direction_is_confirmed(self):
+        try:
+            import httpx
+        except ImportError:
+            self.skipTest("httpx absent")
+        from c3vp.web import create_app
+        await self.until(lambda: self.rot.started)
+        self.engine.store.settings["orientation"] = "landscape"
+        await self.engine.apply_orientation()
+        await self.until(lambda: self.engine.mode == "standalone" and self.rot.active is None)
+        done = len(self.rot.started)
+        transport = httpx.ASGITransport(app=create_app(self.engine.store, self.engine))
+        async with httpx.AsyncClient(transport=transport, base_url="http://127.0.0.1") as client:
+            answer = await client.put("/api/settings", json={"orientation": "portrait_left"})
+            self.assertTrue(answer.json()["status"]["confirm"])
+            await self.until(lambda: self.engine.mode == "confirm")
+            await asyncio.sleep(0.3)
+            self.assertEqual(len(self.rot.started), done)          # rien n'est converti
+            self.assertFalse(self.engine.preparing)
+            await self.engine.key_down(2)                          # télécommande ignorée
+            self.assertEqual(self.engine.mode, "confirm")
+            self.assertEqual((await client.post("/api/press", json={"key_code": 2})).status_code, 409)
+            r = await client.put("/api/settings", json={"orientation_confirmed": True})
+            self.assertEqual(r.status_code, 409)
+            r = await client.post("/api/orientation/confirm")
+            self.assertFalse(r.json()["status"]["confirm"])
+        await self.until(lambda: self.engine.mode == "preparing" and len(self.rot.started) > done)
 
     async def test_web_refuses_changes_while_preparing(self):
         from fastapi.testclient import TestClient

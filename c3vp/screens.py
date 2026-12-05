@@ -69,6 +69,18 @@ def preparing_layout(address: str | None):
                    ("text", f"Follow progress at {url}", 34, 935, PAPER)]
 
 
+def test_layout(address: str | None):
+    """Mire de confirmation du sens, sous le logo : une flèche qui doit pointer
+    vers le haut, et le code qui ouvre la page de réglage."""
+    url = f"http://{address or ADDRESS}"
+    return SETUP, [("arrow", 150, 75, GREEN),
+                   ("text", "TOP", 64, 240, PAPER),
+                   ("text", "Is this upright? Confirm on the setup page.", 34, 345, PAPER),
+                   ("qr", url, 380, 420),
+                   ("text", url, 36, 830, MIST),
+                   ("text", "Nothing is converted before you confirm.", 30, 900, MIST)]
+
+
 def _qr_image(payload: str, side: int):
     """None si la bibliothèque QR manque : le texte suffit alors."""
     try:
@@ -117,6 +129,13 @@ def render(base: Path, items: list, out_dir: Path, turn: int = 0) -> Path:
             qr = _qr_image(payload, side)
             if qr:
                 im.paste(qr, (column - qr.width // 2, y + drop + (side - qr.height) // 2))
+            continue
+        if item[0] == "arrow":
+            _, size, y, colour = item
+            top, half = y + drop, size // 2
+            draw.polygon([(column, top), (column + half, top + half), (column + half // 3, top + half),
+                          (column + half // 3, top + size), (column - half // 3, top + size),
+                          (column - half // 3, top + half), (column - half, top + half)], fill=colour)
             continue
         _, text, size, y, colour = item
         try:

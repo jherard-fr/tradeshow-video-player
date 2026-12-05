@@ -229,13 +229,11 @@ const I18N = /*JSON*/{
   "Paysage": "Landscape",
   "Portrait, tourné vers la droite": "Portrait, turned to the right",
   "Portrait, tourné vers la gauche": "Portrait, turned to the left",
-  "Au changement, l'écran au logo reparaît quelques secondes : il doit être à l'endroit, sinon choisissez l'autre sens.": "After a change, the logo screen comes back for a few seconds: it must be upright, otherwise pick the other direction.",
   "Préparation des vidéos pour le portrait": "Preparing videos for portrait",
   "Place insuffisante sur la carte pour {file}": "Not enough space on the card for {file}",
   "Conversion impossible de {file}": "Could not convert {file}",
   "En portrait, le lecteur prépare lui-même une copie pivotée de chaque vidéo affectée, une seule fois : comptez trois à quatre fois sa durée en 1080p. Pendant la préparation, le lecteur est indisponible.": "In portrait, the player prepares a rotated copy of each assigned video by itself, only once: allow three to four times its duration in 1080p. The player is unavailable while preparing.",
   "Vidéos non préparées pour le portrait": "Videos not prepared for portrait",
-  "La TV doit montrer le logo à l'endroit. S'il est à l'envers, inversez le sens.": "The TV must show the logo upright. If it is upside down, flip the direction.",
   "Inverser le sens": "Flip direction",
   "Annuler et revenir en paysage": "Cancel and go back to landscape",
   "Total : {percent} %": "Total: {percent}%",
@@ -299,7 +297,14 @@ const I18N = /*JSON*/{
   "Carte SD": "SD card",
   "indisponible": "unavailable",
   "Aucune clé USB": "No USB key",
-  "{used} utilisés sur {total}, {free} libres": "{used} used of {total}, {free} free"
+  "{used} utilisés sur {total}, {free} libres": "{used} used of {total}, {free} free",
+  "En portrait, la TV affiche d'abord une mire : confirmez ici qu'elle est à l'endroit avant que la préparation des vidéos ne commence.": "In portrait, the TV first shows a test screen: confirm here that it is upright before the videos are prepared.",
+  "Le sens de l'écran est-il bon ?": "Is the screen the right way up?",
+  "Regardez la TV : la flèche doit pointer vers le haut, avec le mot TOP lisible à l'endroit.": "Look at the TV: the arrow must point up, with the word TOP readable the right way up.",
+  "Aucune vidéo n'est préparée avant votre confirmation.": "No video is prepared before you confirm.",
+  "Oui, elle est à l'endroit": "Yes, it is upright",
+  "Non, essayer l'autre sens": "No, try the other direction",
+  "Sens à confirmer": "Direction to confirm"
  },
  "server": {
   "JSON invalide": "Invalid JSON",
@@ -372,7 +377,8 @@ const I18N = /*JSON*/{
   "Requête refusée": "Request refused",
   "Requête refusée : elle vient d'une autre page": "Request refused: it comes from another page",
   "Demande trop volumineuse": "Request too large",
-  "numéro de version invalide dans l'archive": "invalid version number in the archive"
+  "numéro de version invalide dans l'archive": "invalid version number in the archive",
+  "Confirmez d'abord le sens de l'écran, ou revenez en paysage": "Confirm the screen direction first, or go back to landscape"
  }
 }/*FIN*/;
 

@@ -69,8 +69,8 @@ Le lecteur fonctionne avec un téléviseur ou un écran posé à la verticale. L
 ### Mise en route
 
 1. Dans *Réglages > Orientation de l'écran*, choisir le sens dans lequel l'écran est tourné.
-2. Vérifier sur la TV que le logo est à l'endroit ; sinon, choisir l'autre sens.
-3. Laisser la préparation se terminer.
+2. La TV affiche une **mire** : une flèche et le mot TOP. L'administration demande de confirmer qu'elle est à l'endroit ; sinon, essayer l'autre sens ou revenir en paysage.
+3. Après la confirmation seulement, la préparation des vidéos commence. La laisser se terminer.
 
 ### Ce que fait le lecteur
 
@@ -215,7 +215,7 @@ Préparée depuis un ordinateur avec Python 3 et Git (commandes utilisées sous 
    `git clone https://github.com/jherard-fr/tradeshow-video-player.git`
    puis `cd tradeshow-video-player`.
 2. Créer au besoin une clé SSH de maintenance : `ssh-keygen -t ed25519 -f $HOME/.ssh/c3vp_pi`
-3. Générer les fichiers : `python tools/prepare_sd.py files carte --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.9.0`
+3. Générer les fichiers : `python tools/prepare_sd.py files carte --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.9.1`
 4. Écrire **Raspberry Pi OS Lite (64-bit)** avec Raspberry Pi Imager en ligne de commande (administrateur sous Windows) :
    `rpi-imager-cli.cmd --cloudinit-userdata carte\user-data --cloudinit-networkconfig carte\network-config image.img.xz \\.\PhysicalDriveN`
    Vérifier soigneusement le numéro du disque : il est entièrement effacé.

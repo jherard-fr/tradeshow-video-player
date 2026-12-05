@@ -51,7 +51,7 @@ class Engine:
         self.store = store
         self.player = player
         self.root = media_root
-        self.mode = "boot"          # boot | idle | preparing | standalone | manual | end_pause
+        self.mode = "boot"          # boot | idle | confirm | preparing | standalone | manual | end_pause
         self.current: str | None = None   # chemin relatif en cours
         self.current_key: int | None = None
         self.paused = False
@@ -106,6 +106,7 @@ class Engine:
             "image_key": self.image_key, "usb": self.usb, "last_key": self.last_key,
             "countdown": self.countdown, "pairing": self.pairing,
             "conversion": self.rotator.state(), "preparing": self.preparing,
+            "confirm": self.awaiting_confirmation,
             "health": self.load if self.preparing else None, "report": self.report,
             "volume": int(self.store.settings.get("volume", 100)), "muted": self.muted,
             "learning": self._learn is not None and not self._learn.done(),
@@ -150,7 +151,25 @@ class Engine:
         return str(full)
 
     def sync_rotation(self):
-        self.rotator.sync(self._used_videos(), self.turn)
+        # Rien n'est converti tant que le sens n'est pas confirmé
+        self.rotator.sync(self._used_videos(), 0 if self.awaiting_confirmation else self.turn)
+
+    @property
+    def awaiting_confirmation(self) -> bool:
+        """Écran en portrait choisi, mire à valider dans l'administration."""
+        return bool(self.turn) and not self.store.settings.get("orientation_confirmed", True)
+
+    @property
+    def unavailable(self) -> bool:
+        return self.awaiting_confirmation or self.preparing
+
+    async def confirm_orientation(self):
+        if not self.awaiting_confirmation:
+            return
+        self.store.update_settings({"orientation_confirmed": True})
+        self.sync_rotation()
+        await self._run(self._go_standalone())
+        self.notify()
 
     @property
     def preparing(self) -> bool:
@@ -174,7 +193,10 @@ class Engine:
         if self.countdown is not None:
             return
         busy = self._task is not None and not self._task.done()
-        if self.preparing:
+        if self.awaiting_confirmation:
+            if self.mode != "confirm" and not busy:
+                await self._run(self._go_standalone())
+        elif self.preparing:
             self.load = self.health.sample()
             self.notify()
             if self.mode != "preparing":
@@ -182,7 +204,7 @@ class Engine:
                     await self._image_off()
                 await self._run(self._go_standalone())
             await self._preparation_progress()
-        elif self.mode == "preparing" and not busy:
+        elif self.mode in ("preparing", "confirm") and not busy:
             if not self._report_showing:
                 await self.player.hide_banner()
             await self._run(self._go_standalone())
@@ -266,8 +288,8 @@ class Engine:
         self.notify()
 
     async def apply_orientation(self):
-        """Changement d'orientation : l'écran au logo reparaît quelques
-        secondes, pour vérifier qu'on a choisi le bon sens."""
+        """Changement d'orientation : en portrait, la TV montre une mire à
+        confirmer ; en paysage, l'écran au logo puis la lecture."""
         if self.image_key is not None:
             await self._image_off()
         await self.player.hide_banner()
@@ -280,7 +302,7 @@ class Engine:
         rebours, puis la vidéo stand alone. Toute action l'écourte (voir
         _run). Sans vidéo stand alone réglée, l'écran au logo reste."""
         self.sync_rotation()
-        if self.splash_s > 0 and self.store.standalone and not self.preparing:
+        if self.splash_s > 0 and self.store.standalone and not self.unavailable:
             try:
                 await self._splash()
             finally:
@@ -381,7 +403,7 @@ class Engine:
         ok = await self.player.load(path, loop=loop, volume=0)
         if not ok:
             log.warning("lecture impossible : %s", path)
-            if mode not in ("idle", "preparing"):
+            if mode not in ("idle", "confirm", "preparing"):
                 await self._show_idle()
             return
         self.mode, self.current, self.current_key, self.paused = mode, (None if is_abs else rel_or_abs), key, False
@@ -491,8 +513,23 @@ class Engine:
                 await self.player.hide_banner()
             self._banner_task = asyncio.create_task(later())
 
+    async def _show_confirmation(self):
+        try:
+            address = await system.lan_address()
+            base, items = screens.test_layout(address)
+            screen = await asyncio.to_thread(screens.render, base, items, STAMP_DIR, self.turn)
+        except Exception as e:
+            log.warning("mire non composée : %s", e)
+            screen = LOGO_SCREEN
+        await self.player.hide_banner()
+        await self._play(str(screen), loop=True, mute=True, mode="confirm", key=None,
+                         fade=self.level > 0, is_abs=True)
+
     async def _go_standalone(self, fade: bool = True):
         self.sync_rotation()
+        if self.awaiting_confirmation:
+            await self._show_confirmation()
+            return
         if self.preparing:
             await self._show_preparing()
             return
@@ -558,7 +595,7 @@ class Engine:
 
     async def key_down(self, code: int, name: str = "", source: str = "remote"):
         self.last_key = {"code": code, "name": name, "t": time.time(), "source": source}
-        if self.preparing:          # lecteur indisponible pendant la préparation
+        if self.unavailable:        # lecteur indisponible : mire ou préparation
             self.notify()
             return
         if self._learn and not self._learn.done():
@@ -591,7 +628,7 @@ class Engine:
     async def key_repeat(self, code: int):
         """Touche maintenue : seul le volume progresse en continu."""
         learning = self._learn is not None and not self._learn.done()
-        if self.preparing or learning or code not in (KEY_VOLUMEUP, KEY_VOLUMEDOWN) or self.store.binding_for(code):
+        if self.unavailable or learning or code not in (KEY_VOLUMEUP, KEY_VOLUMEDOWN) or self.store.binding_for(code):
             return
         if time.monotonic() - self._last_volume_step >= VOLUME_REPEAT_S:
             await self.volume_key(code)
@@ -735,5 +772,5 @@ class Engine:
     async def reload_standalone_if_current(self):
         """Après changement de la vidéo stand alone : l'appliquer si elle tourne."""
         self.wifi_card()
-        if self.mode in ("standalone", "idle", "preparing"):
+        if self.mode in ("standalone", "idle", "confirm", "preparing"):
             await self._run(self._go_standalone())

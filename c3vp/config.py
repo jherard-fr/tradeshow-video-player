@@ -39,6 +39,7 @@ DEFAULT_SETTINGS = {
     "same_button_restarts": True,
     "volume": 100,
     "orientation": "landscape", # ou "portrait_right" / "portrait_left" (écran tourné)
+    "orientation_confirmed": True,  # faux tant que la mire n'est pas validée
     # Avancé (matériel)
     "hwdec": "v4l2m2m",        # sans copie : seul réglage fluide en 1080p sur le Pi 3B+
     "vo": "gpu",
