@@ -8,7 +8,9 @@ Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player
 
 ## Features
 
-- **Portrait screens**: copy videos and pictures as they are, the player rotates them itself.
+- **[Portrait screens](#portrait-screens)**: copy videos and pictures as they are, the player rotates them itself.
+- **[Automatic connection detection](#automatic-connection-detection)**: the TV tells you what to do depending on whether a phone or a network cable is connected.
+- **[Simplified installation](#simplified-installation)**: a ready-to-use SD card image, no command line.
 - A **stand-alone video** starts at power-up and loops forever, with a fade to black between repeats.
 - Each **remote button** can launch a video. When it ends, the last frame is held briefly, then the player fades back to the stand-alone loop.
 - A button can show a **picture from the USB key while it is held**.
@@ -21,18 +23,86 @@ Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player
 
 ## Contents
 
-1. [Hardware](#hardware)
-2. [Compatible Raspberry Pi models](#compatible-raspberry-pi-models)
-3. [Remote control](#remote-control)
-4. [Installation](#installation)
-5. [User guide](#user-guide)
-6. [Video and picture formats](#video-and-picture-formats)
-7. [Updates](#updates)
-8. [Security](#security)
-9. [Troubleshooting](#troubleshooting)
-10. [How it works](#how-it-works)
-11. [Development](#development)
-12. [Licence](#licence)
+1. [Simplified installation](#simplified-installation)
+2. [Automatic connection detection](#automatic-connection-detection)
+3. [Portrait screens](#portrait-screens)
+4. [Hardware](#hardware)
+5. [Compatible Raspberry Pi models](#compatible-raspberry-pi-models)
+6. [Remote control](#remote-control)
+7. [Installation](#installation)
+8. [User guide](#user-guide)
+9. [Video and picture formats](#video-and-picture-formats)
+10. [Updates](#updates)
+11. [Security](#security)
+12. [Troubleshooting](#troubleshooting)
+13. [How it works](#how-it-works)
+14. [Development](#development)
+15. [Licence](#licence)
+
+## Simplified installation
+
+No command line is needed for a new player: a **ready-to-use SD card image** is built and attached to every [release](https://github.com/jherard-fr/tradeshow-video-player/releases).
+
+1. Download the image and write it to the card with Raspberry Pi Imager.
+2. Put the card in the Pi, plug in the TV and the power.
+3. Scan the QR codes shown on the TV with a phone.
+
+No network or account is needed. Details and other methods are in [Installation](#installation).
+
+## Automatic connection detection
+
+As long as no stand-alone video is chosen, the player checks its connections every few seconds and **switches the TV screen by itself** to show the right next step, without a restart or any setting:
+
+| What is detected | What the TV shows |
+|---|---|
+| No cable, no phone | The QR code of the **player Wi-Fi**, the network name and password, and a reminder that an Ethernet cable works too |
+| A phone joined the player Wi-Fi | The QR code that opens the **setup page** |
+| A network cable is plugged in | "Network cable detected", with the QR code and **IP address** to open from a device on the same network |
+| Cable unplugged | Back, within seconds, to the matching screen |
+
+Once the player is set up, the logo screen no longer shows the password, only the address of the administration. Bluetooth remote pairing is narrated on screen too, step by step.
+
+## Portrait screens
+
+The player works with a TV or monitor mounted vertically. Videos and pictures are copied to the USB key **as they are**, with no editing.
+
+### Getting started
+
+1. In *Settings > Screen orientation*, pick the direction the screen is turned.
+2. Check on the TV that the logo is upright; if not, pick the other direction.
+3. Let the preparation finish.
+
+### What the player does
+
+The Pi 3B+ cannot turn its video output by a quarter turn. The logo, QR codes, countdown, pictures and IP address are drawn rotated. For videos, the Pi makes **a rotated copy of each assigned video** (stand-alone loop and buttons), then plays that copy smoothly.
+
+### How long it takes
+
+Measured on a Pi 3B+:
+
+| Source video | Preparation time | For one minute of video |
+|---|---|---|
+| Portrait 1080p (1080 x 1920) | about 3.5 times its duration | about 3 min 30 |
+| Landscape 1080p (shown smaller, with black bars) | about twice its duration | about 2 min |
+| Portrait 720p or less | about its duration, often less for small sizes | about 1 min or less |
+
+A one hour portrait 1080p video therefore takes about **3 h 30**: prepare it before the show, not on the morning. This happens **only once per video**: the copy is kept and reused instantly. A video replaced on the key, or a change of direction, starts a new preparation.
+
+### While preparing
+
+- The player is **unavailable**: remote and settings wait until the end. You can cancel by going back to landscape.
+- The TV and the setup page show **progress per video and overall**, processor load and temperature. On a Pi 3B+ the gauge turns orange around 60 degrees C: the processor slows down a little, harmlessly. A heatsink or fan helps with long preparations.
+- An error or a stall (3 minutes without progress) produces a **report**, shown for 10 seconds on the TV and kept in the setup page until you acknowledge it.
+
+### The USB key
+
+Copies are stored on the key, in the hidden `.c3vp-portrait` folder, and travel with it from one player to another. **Your files are never modified.** The key is writable only while preparing: **do not unplug it then**. Allow at most 1 MB per second of video; if the key is full or write protected (or a copy would exceed the FAT32 limit of 4 GB), the SD card takes over.
+
+### If your screen can rotate the picture itself
+
+Some displays, often professional ones, have a built-in rotation. It is the way **with no waiting at all**, on one condition: leave the player in *Landscape* and use a screen rotation **that also enlarges** (zoom or fill). The Pi sends a 16:9 picture in which a portrait video only fills the central band: without enlarging, it looks tiny.
+
+The trade-off: the useful resolution drops to about 608 x 1080, and anything using the full width (logo screens and their QR codes, landscape videos and pictures) gets cropped, so set the player up before turning the zoom on. This has not been tried on hardware; the player's own portrait mode is the one that keeps full resolution.
 
 ## Hardware
 
@@ -101,7 +171,7 @@ A Raspberry Pi, a microSD card (8 GB or more with the ready-to-use image), a com
 
 No command line, no SSH key, no network needed.
 
-> **Status: new in 0.4.0 and still being validated on real hardware.** Please report how it goes.
+> **Status:** the image is rebuilt and tested automatically for every release. A first boot on a Pi was tried with 0.4.0, and the defects found were fixed; the first boot of recent versions still needs confirming. Please report how it goes.
 
 1. Download `tradeshow-video-player-X.Y.Z.img.xz` from the [releases page](https://github.com/jherard-fr/tradeshow-video-player/releases) (about 1 GB). A `.sha256` file lets you check the download.
 2. Open [Raspberry Pi Imager](https://www.raspberrypi.com/software/), choose your Pi, then **Use custom** and select the downloaded file, choose the card. If Imager offers **OS customisation, answer No**.
@@ -183,7 +253,7 @@ An assignment you make always takes priority over the built-in behaviour of a ke
 
 ### What the TV tells you during setup
 
-As long as no stand-alone video is chosen, the logo screen follows what happens: without a cable it shows the Wi-Fi QR code with the network name and password, and that you can also plug in an Ethernet cable; then, **as soon as it sees a phone on its Wi-Fi or a network cable**, shows the matching QR code and address of the setup page. While you pair a remote, a banner at the bottom of the screen shows each step.
+See [Automatic connection detection](#automatic-connection-detection). While you pair a remote, a banner at the bottom of the screen shows each step.
 
 ### Tip: use a picture button to show a QR code
 
@@ -252,12 +322,6 @@ ffmpeg -i source.mov -c:v libx264 -preset slow -crf 20 -profile:v high -level 4.
 
 Add `-r 30` (or `-r 25`) for a 50 or 60 fps source.
 
-## Portrait screens
-
-In *Settings > Screen orientation*, pick the direction the TV is turned. The logo screen comes back for a few seconds: if it is upside down, pick the other direction.
-
-The Pi 3B+ cannot turn its video output by a quarter turn. The logo, QR codes, countdown and pictures are therefore drawn rotated, and **each assigned video** (loop and buttons) is copied once, rotated, to the USB key (hidden `.c3vp-portrait` folder; the SD card is the fallback when the key is full or write protected), in the background, while playback goes on. Measured on a Pi 3B+: about 3.5 times the video duration at 1080p, 1.1 times at 720p, and at most 1 MB per second of video. While preparing, the player is unavailable: the TV and the interface show progress per video and overall; you can cancel by going back to landscape. Your files are never modified. The key is writable only while preparing: **do not unplug it then**. The copies travel with the key from one player to another. A heatsink helps with long conversions. Processor load and temperature are shown; an error or a stall (3 minutes without progress) produces a report, shown for 10 seconds on the TV and kept in the setup page until you acknowledge it.
-
 ## Updates
 
 Plug an Ethernet cable into the player. It looks for a new release by itself (shortly after start-up, then every few hours); the interface then shows a banner. Open it to read **what the update contains**, and press **Install**. *Settings > Updates > Check* looks immediately.
@@ -283,7 +347,7 @@ A fork updates from its own repository by changing `REPO` in `c3vp/updater.py`.
 - **Forgotten password** (administration or Wi-Fi): power off, put the card in a computer and create an empty file named `c3vp-reset` on the `bootfs` partition (`c3vp-reset.txt` works too). At the next start the administration password is removed and the TV shows the Wi-Fi name and password once, during the start-up screen. The remote keeps working without any password.
 - Anyone who can take the card out can therefore reset the access: keep the player out of reach.
 - Updates install code that runs with administrator rights. Only follow a repository you trust.
-- The player runs as an unprivileged user; the USB key is mounted read-only.
+- The player runs as an unprivileged user; the USB key is mounted read-only, except while videos are being prepared for a portrait screen.
 
 ## Troubleshooting
 

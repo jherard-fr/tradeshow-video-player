@@ -13,7 +13,9 @@ Une réalisation de [Crystal Trois](https://crystal-trois.com) - [video-player.c
 - Un bouton peut afficher une **image de la clé USB tant qu'il est enfoncé**.
 - Pause, retour à la boucle, volume et son coupé depuis la télécommande.
 - Durée du fondu et pause de fin réglables ; son coupé global ou par vidéo.
-- **Écran en portrait** : les vidéos et les images se copient telles quelles, le lecteur les pivote lui-même.
+- **[Écran en portrait](#écran-en-portrait)** : les vidéos et les images se copient telles quelles, le lecteur les pivote lui-même.
+- **[Détection automatique de la connexion](#détection-automatique-de-la-connexion)** : la TV indique seule quoi faire selon qu'un téléphone ou un câble réseau est branché.
+- **[Installation simplifiée](#installation-simplifiée)** : une image de carte SD prête à l'emploi, sans ligne de commande.
 - Administration web (français et anglais) depuis un téléphone par le **Wi-Fi du lecteur** (en scannant les deux QR codes, ou à l'adresse http://10.42.0.1), ou depuis **tout appareil du réseau local** quand le lecteur est relié par un **câble Ethernet**.
 - **Mises à jour depuis GitHub** : l'interface annonce une nouvelle version, montre son contenu et l'installe, avec autotest, contrôle de santé et **retour arrière automatique**.
 - À l'allumage, et tant qu'il n'y a pas de vidéo stand alone ou de clé USB, l'écran montre le logo, un QR code et **l'adresse IP du lecteur** ; à l'allumage, un compte à rebours de 15 secondes précède la vidéo.
@@ -21,16 +23,84 @@ Une réalisation de [Crystal Trois](https://crystal-trois.com) - [video-player.c
 
 ## Sommaire
 
-1. [Matériel](#matériel)
-2. [Modèles de Raspberry Pi compatibles](#modèles-de-raspberry-pi-compatibles)
-3. [Télécommande](#télécommande)
-4. [Installation](#installation)
-5. [Notice d'utilisation](#notice-dutilisation)
-6. [Formats de vidéos et d'images](#formats-de-vidéos-et-dimages)
-7. [Mises à jour](#mises-à-jour)
-8. [Sécurité](#sécurité)
-9. [Dépannage](#dépannage)
-10. [Développement et licence](#développement-et-licence)
+1. [Installation simplifiée](#installation-simplifiée)
+2. [Détection automatique de la connexion](#détection-automatique-de-la-connexion)
+3. [Écran en portrait](#écran-en-portrait)
+4. [Matériel](#matériel)
+5. [Modèles de Raspberry Pi compatibles](#modèles-de-raspberry-pi-compatibles)
+6. [Télécommande](#télécommande)
+7. [Installation](#installation)
+8. [Notice d'utilisation](#notice-dutilisation)
+9. [Formats de vidéos et d'images](#formats-de-vidéos-et-dimages)
+10. [Mises à jour](#mises-à-jour)
+11. [Sécurité](#sécurité)
+12. [Dépannage](#dépannage)
+13. [Développement et licence](#développement-et-licence)
+
+## Installation simplifiée
+
+Pour un lecteur neuf, aucune ligne de commande : une **image de carte SD prête à l'emploi** est construite et jointe à chaque [version publiée](https://github.com/jherard-fr/tradeshow-video-player/releases).
+
+1. Télécharger l'image et l'écrire sur la carte avec Raspberry Pi Imager.
+2. Mettre la carte dans le Pi, brancher la TV et l'alimentation.
+3. Scanner avec un téléphone les QR codes affichés sur la TV.
+
+Aucun réseau ni compte n'est nécessaire. Le détail, et les autres méthodes, sont dans la rubrique [Installation](#installation).
+
+## Détection automatique de la connexion
+
+Tant qu'aucune vidéo stand alone n'est choisie, le lecteur surveille ses connexions toutes les quelques secondes et **change seul l'écran de la TV** pour montrer la bonne marche à suivre, sans redémarrage ni réglage :
+
+| Situation détectée | Ce que montre la TV |
+|---|---|
+| Ni câble ni téléphone | Le QR code du **Wi-Fi du lecteur**, le nom du réseau et son mot de passe, et le rappel qu'un câble Ethernet convient aussi |
+| Un téléphone a rejoint le Wi-Fi du lecteur | Le QR code qui ouvre la **page de réglage** |
+| Un câble réseau est branché | « Network cable detected », avec le QR code et **l'adresse IP** à ouvrir depuis un appareil du même réseau |
+| Câble débranché | Retour, en quelques secondes, à l'écran qui convient |
+
+Une fois le lecteur réglé, l'écran au logo n'affiche plus le mot de passe : seulement l'adresse de l'administration. L'appairage d'une télécommande Bluetooth est lui aussi raconté à l'écran, étape par étape. Les textes affichés sur la TV sont en anglais.
+
+## Écran en portrait
+
+Le lecteur fonctionne avec un téléviseur ou un écran posé à la verticale. Les vidéos et les images se copient **telles quelles** sur la clé USB, sans les retoucher.
+
+### Mise en route
+
+1. Dans *Réglages > Orientation de l'écran*, choisir le sens dans lequel l'écran est tourné.
+2. Vérifier sur la TV que le logo est à l'endroit ; sinon, choisir l'autre sens.
+3. Laisser la préparation se terminer.
+
+### Ce que fait le lecteur
+
+Le Pi 3B+ ne sait pas tourner sa sortie vidéo d'un quart de tour. Le logo, les QR codes, le compte à rebours, les images et l'adresse IP sont composés directement pivotés. Pour les vidéos, le Pi fabrique **une copie pivotée de chaque vidéo affectée** (boucle stand alone et boutons), puis lit cette copie de façon fluide.
+
+### Temps d'attente
+
+Repères mesurés sur un Pi 3B+ :
+
+| Vidéo d'origine | Durée de préparation | Pour une minute de vidéo |
+|---|---|---|
+| Portrait 1080p (1080 x 1920) | environ 3,5 fois sa durée | environ 3 min 30 |
+| Paysage 1080p (affichée réduite, avec bandes noires) | environ 2 fois sa durée | environ 2 min |
+| Portrait 720p ou moins | environ sa durée, souvent moins pour les petits formats | environ 1 min ou moins |
+
+Une vidéo d'une heure en portrait 1080p demande donc environ **3 h 30** : à préparer avant le salon, pas le matin même. Cela n'a lieu **qu'une fois par vidéo** : la copie est conservée et reprise immédiatement ensuite. Une vidéo remplacée sur la clé, ou un changement de sens, relance une préparation.
+
+### Pendant la préparation
+
+- Le lecteur est **indisponible** : télécommande et réglages attendent la fin. On peut annuler en revenant en paysage.
+- La TV et l'administration montrent la **progression par vidéo et au global**, la charge du processeur et la température. Sur un Pi 3B+, la jauge passe à l'orange vers 60 °C : le processeur ralentit un peu, sans danger. Un dissipateur ou un ventilateur aide pour les longues préparations.
+- Une erreur ou un blocage (3 minutes sans avancer) donne un **rapport**, affiché 10 secondes sur la TV et gardé dans l'administration jusqu'à ce que vous l'acquittiez.
+
+### La clé USB
+
+Les copies sont rangées sur la clé, dans le dossier caché `.c3vp-portrait`, et la suivent d'un lecteur à l'autre. **Vos fichiers ne sont jamais modifiés.** L'écriture n'est ouverte que pendant la préparation : **ne pas retirer la clé à ce moment-là**. Prévoir au plus 1 Mo par seconde de vidéo ; si la clé est pleine ou protégée en écriture (ou si une copie dépasse les 4 Go du FAT32), la carte SD prend le relais.
+
+### Si l'écran sait pivoter l'image lui-même
+
+Certains écrans, souvent professionnels, offrent une rotation intégrée. C'est la voie **sans aucune attente**, à une condition : laisser le lecteur en *Paysage* et disposer sur l'écran d'une rotation **avec agrandissement** (zoom ou remplissage). Le Pi envoie en effet une image 16:9 dans laquelle une vidéo portrait n'occupe que la bande centrale : sans agrandissement, elle apparaît toute petite.
+
+En contrepartie, la définition utile tombe à environ 608 x 1080, et tout ce qui occupe la largeur (écrans au logo et leurs QR codes, vidéos et images paysage) est rogné : faire les réglages du lecteur avant d'activer le zoom. Cette voie n'a pas été essayée sur le matériel ; le mode portrait du lecteur reste celui qui garde la pleine définition.
 
 ## Matériel
 
@@ -99,7 +169,7 @@ Un Raspberry Pi, une carte microSD (8 Go ou plus avec l'image prête à l'emploi
 
 Aucune ligne de commande, aucune clé SSH, aucun réseau nécessaire.
 
-> **État : nouveauté de la version 0.4.0, encore en cours de validation sur le matériel.** Vos retours sont bienvenus.
+> **État :** l'image est reconstruite et testée automatiquement à chaque version. Un premier démarrage sur un Pi a été essayé avec la 0.4.0, dont les défauts constatés ont été corrigés ; celui des versions récentes reste à confirmer. Vos retours sont bienvenus.
 
 1. Télécharger `tradeshow-video-player-X.Y.Z.img.xz` sur la [page des versions](https://github.com/jherard-fr/tradeshow-video-player/releases) (environ 1 Go). Un fichier `.sha256` permet de vérifier le téléchargement.
 2. Ouvrir [Raspberry Pi Imager](https://www.raspberrypi.com/software/), choisir le modèle de Pi, puis **Utiliser une image personnalisée**, sélectionner le fichier et la carte. Si Imager propose la **personnalisation du système, répondre non**.
@@ -179,7 +249,7 @@ Une affectation que vous faites reste toujours prioritaire sur l'effet d'origine
 
 ### Ce que la TV indique pendant le réglage
 
-Tant qu'aucune vidéo stand alone n'est choisie, l'écran au logo suit ce qui se passe : sans câble, il montre le QR code du Wi-Fi avec le nom du réseau et le mot de passe, et rappelle qu'on peut aussi brancher un câble Ethernet ; puis, **dès qu'il voit un téléphone sur son Wi-Fi ou un câble réseau**, affiche le QR code et l'adresse de la page de réglage qui conviennent. Pendant l'appairage d'une télécommande, un bandeau en bas de l'écran montre chaque étape.
+Voir [Détection automatique de la connexion](#détection-automatique-de-la-connexion). Pendant l'appairage d'une télécommande, un bandeau en bas de l'écran montre chaque étape.
 
 ### Astuce : un bouton image pour montrer un QR code
 
@@ -248,12 +318,6 @@ ffmpeg -i source.mov -c:v libx264 -preset slow -crf 20 -profile:v high -level 4.
 
 Ajouter `-r 30` (ou `-r 25`) pour une source en 50 ou 60 images/s.
 
-## Écran en portrait
-
-Dans *Réglages > Orientation de l'écran*, choisir le sens dans lequel le téléviseur est tourné. L'écran au logo reparaît quelques secondes : s'il est à l'envers, choisir l'autre sens.
-
-Le Pi 3B+ ne sait pas tourner sa sortie vidéo d'un quart de tour. Le logo, les QR codes, le compte à rebours et les images sont donc composés pivotés, et **chaque vidéo affectée** (boucle et boutons) est copiée une fois, pivotée, sur la clé USB (dossier caché `.c3vp-portrait` ; la carte SD sert de secours si la clé est pleine ou protégée), en arrière-plan, pendant que la lecture continue. Repères mesurés sur un Pi 3B+ : environ 3,5 fois la durée de la vidéo en 1080p, 1,1 fois en 720p, et au plus 1 Mo par seconde de vidéo. Pendant la préparation, le lecteur est indisponible : la TV et l'interface montrent l'avancement par vidéo et au global ; on peut annuler en revenant en paysage. Vos fichiers ne sont jamais modifiés. L'écriture sur la clé n'est ouverte que pendant la préparation : **ne pas la retirer à ce moment-là**. Les copies suivent la clé d'un lecteur à l'autre. Prévoir un dissipateur pour les longues conversions. La charge du processeur et la température sont affichées ; une erreur ou un blocage (3 minutes sans avancer) fait l'objet d'un rapport, montré 10 secondes sur la TV et gardé dans l'administration jusqu'à ce que vous l'acquittiez.
-
 ## Mises à jour
 
 Brancher un câble Ethernet sur le lecteur. Il recherche seul une nouvelle version (peu après le démarrage, puis toutes les quelques heures) et l'interface affiche une bannière. L'ouvrir pour lire **ce que contient la mise à jour**, puis **Installer**. *Réglages > Mises à jour > Rechercher* interroge immédiatement.
@@ -277,7 +341,7 @@ Pour suivre une copie privée du dépôt, coller un jeton GitHub en lecture seul
 - **Mot de passe oublié** (administration ou Wi-Fi) : éteindre, mettre la carte dans un ordinateur et créer sur la partition `bootfs` un fichier vide nommé `c3vp-reset` (`c3vp-reset.txt` convient aussi). Au démarrage suivant, le mot de passe d'administration est supprimé et la TV montre une fois le nom et le mot de passe du Wi-Fi, pendant l'écran de démarrage. La télécommande fonctionne sans mot de passe.
 - Qui peut sortir la carte peut donc remettre l'accès à zéro : garder le lecteur hors de portée.
 - Les mises à jour installent du code exécuté avec les droits administrateur : ne suivre qu'un dépôt de confiance.
-- Le lecteur tourne sous un utilisateur sans privilèges ; la clé USB est montée en lecture seule.
+- Le lecteur tourne sous un utilisateur sans privilèges ; la clé USB est montée en lecture seule, sauf pendant la préparation des vidéos pour un écran en portrait.
 
 ## Dépannage
 
