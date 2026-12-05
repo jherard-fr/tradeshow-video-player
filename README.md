@@ -210,7 +210,7 @@ Assignments are stored by file path: a new key with the same folder layout keeps
 
 ### Maintenance over SSH
 
-`ssh -i $HOME/.ssh/c3vp_pi crystal@<address>` for a self-installed card, or your own user for a manual installation. SSH is disabled in the ready-to-use image; to enable it, edit `user-data` on the `bootfs` partition before the very first start.
+`ssh -i $HOME/.ssh/c3vp_pi crystal@<address>` for a self-installed card, or your own user for a manual installation. SSH is disabled in the ready-to-use image, and there is not yet a supported way to enable it (editing `user-data` did not work in 0.4.0).
 
 ## Video and picture formats
 

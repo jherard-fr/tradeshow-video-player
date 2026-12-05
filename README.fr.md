@@ -206,7 +206,7 @@ Les affectations sont enregistrées par chemin de fichier : une nouvelle clé av
 
 ### Maintenance en SSH
 
-`ssh -i $HOME/.ssh/c3vp_pi crystal@<adresse>` pour une carte auto-installée, ou votre utilisateur pour une installation manuelle. SSH est désactivé dans l'image prête à l'emploi ; pour l'activer, modifier `user-data` sur la partition `bootfs` avant le tout premier démarrage.
+`ssh -i $HOME/.ssh/c3vp_pi crystal@<adresse>` pour une carte auto-installée, ou votre utilisateur pour une installation manuelle. SSH est désactivé dans l'image prête à l'emploi, et il n'existe pas encore de moyen pris en charge pour l'activer (modifier `user-data` n'a pas fonctionné en 0.4.0).
 
 ## Formats de vidéos et d'images
 
