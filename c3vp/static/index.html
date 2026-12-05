@@ -44,6 +44,11 @@
       </div>
     </article>
 
+    <article class="card prep" id="prep" hidden>
+      <b>Vidéos non préparées pour le portrait</b>
+      <small class="muted" id="prepText"></small>
+    </article>
+
     <div class="transport">
       <button class="btn-round" id="btnHome" title="Retour à la vidéo stand alone"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg><span>Stand alone</span></button>
       <button class="btn-round btn-round--main" id="btnPause" title="Pause / lecture"><svg viewBox="0 0 24 24" id="icoPause"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg><span id="lblPause">Pause</span></button>
@@ -99,6 +104,17 @@
 
   <!-- ===================== RÉGLAGES ===================== -->
   <section class="view" data-view="settings">
+    <div class="section-head"><h2>Orientation de l'écran</h2></div>
+    <article class="card form">
+      <div class="seg" data-setting-seg="orientation">
+        <button data-v="landscape">Paysage</button>
+        <button data-v="portrait_right">Portrait, tourné vers la droite</button>
+        <button data-v="portrait_left">Portrait, tourné vers la gauche</button>
+      </div>
+      <small class="muted">Au changement, l'écran au logo reparaît quelques secondes : il doit être à l'endroit, sinon choisissez l'autre sens.</small>
+      <small class="muted">En portrait, le lecteur prépare lui-même une copie pivotée de chaque vidéo affectée, une seule fois : comptez trois à quatre fois sa durée en 1080p. Pendant la préparation, le lecteur est indisponible.</small>
+    </article>
+
     <div class="section-head"><h2>Lecture</h2></div>
     <article class="card form">
       <label class="field">
@@ -281,6 +297,35 @@
       <button class="btn" id="btnRetry" hidden>Autre bouton</button>
       <button class="btn btn--primary" id="btnSave" hidden>Enregistrer</button>
     </div>
+  </div>
+</div>
+
+<!-- Préparation des vidéos pour le portrait : rien d'autre n'est possible -->
+<div class="lock" id="lock" hidden>
+  <div class="lock__panel card" role="alertdialog" aria-modal="true" aria-labelledby="lockTitle">
+    <h2 id="lockTitle">Préparation des vidéos pour le portrait</h2>
+    <p class="muted">Le lecteur est indisponible jusqu'à la fin. Vous pouvez fermer cette page : le travail continue.</p>
+    <div class="lock__total"><b id="lockTotal"></b><div class="prep__bar"><i id="lockTotalBar"></i></div></div>
+    <ul class="lock__list" id="lockList"></ul>
+    <div class="gauges" id="gauges" hidden>
+      <div class="gauge" id="cpuGauge"><div class="lock__row"><span>Processeur</span><small id="cpuValue"></small></div><div class="prep__bar"><i id="cpuBar"></i></div></div>
+      <div class="gauge" id="tempGauge"><div class="lock__row"><span>Température</span><small id="tempValue"></small></div><div class="scale"><b id="tempMark"></b></div><small class="muted" id="tempText"></small></div>
+    </div>
+    <small class="muted">La TV doit montrer le logo à l'endroit. S'il est à l'envers, inversez le sens.</small>
+    <div class="row row--end">
+      <button type="button" class="btn btn--ghost" id="lockFlip">Inverser le sens</button>
+      <button type="button" class="btn" id="lockCancel">Annuler et revenir en paysage</button>
+    </div>
+  </div>
+</div>
+
+<!-- Rapport d'erreurs : reste affiché jusqu'à l'acquittement -->
+<div class="lock lock--report" id="report" hidden>
+  <div class="lock__panel card" role="alertdialog" aria-modal="true" aria-labelledby="reportTitle">
+    <h2 id="reportTitle">Problème pendant la préparation</h2>
+    <ul class="lock__list" id="reportList"></ul>
+    <p class="muted">Pour réessayer, repassez en paysage puis en portrait.</p>
+    <div class="row row--end"><button type="button" class="btn btn--primary" id="reportOk">J'ai compris</button></div>
   </div>
 </div>
 

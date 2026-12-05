@@ -8,6 +8,7 @@ Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player
 
 ## Features
 
+- **Portrait screens**: copy videos and pictures as they are, the player rotates them itself.
 - A **stand-alone video** starts at power-up and loops forever, with a fade to black between repeats.
 - Each **remote button** can launch a video. When it ends, the last frame is held briefly, then the player fades back to the stand-alone loop.
 - A button can show a **picture from the USB key while it is held**.
@@ -250,6 +251,12 @@ ffmpeg -i source.mov -c:v libx264 -preset slow -crf 20 -profile:v high -level 4.
 ```
 
 Add `-r 30` (or `-r 25`) for a 50 or 60 fps source.
+
+## Portrait screens
+
+In *Settings > Screen orientation*, pick the direction the TV is turned. The logo screen comes back for a few seconds: if it is upside down, pick the other direction.
+
+The Pi 3B+ cannot turn its video output by a quarter turn. The logo, QR codes, countdown and pictures are therefore drawn rotated, and **each assigned video** (loop and buttons) is copied once, rotated, to the SD card, in the background, while playback goes on. Measured on a Pi 3B+: about 3.5 times the video duration at 1080p, 1.1 times at 720p, and at most 1 MB per second of video. While preparing, the player is unavailable: the TV and the interface show progress per video and overall; you can cancel by going back to landscape. Files on the USB key are never modified. A heatsink helps with long conversions. Processor load and temperature are shown; an error or a stall (3 minutes without progress) produces a report, shown for 10 seconds on the TV and kept in the setup page until you acknowledge it.
 
 ## Updates
 

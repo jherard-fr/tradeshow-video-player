@@ -18,7 +18,7 @@ const ICON = {
   sound: '<svg viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4zM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13"/></svg>',
 };
 const ACTION_LABEL = { video: t("Vidéo"), image: t("Image tenue"), pause: t("Pause"), home: t("Retour stand alone") };
-const MODE_LABEL = { boot: t("Démarrage"), idle: t("En attente"), standalone: t("Stand alone en boucle"), manual: t("Vidéo lancée"), end_pause: t("Fin de vidéo") };
+const MODE_LABEL = { boot: t("Démarrage"), idle: t("En attente"), standalone: t("Stand alone en boucle"), manual: t("Vidéo lancée"), end_pause: t("Fin de vidéo"), preparing: t("Préparation") };
 
 let S = null;          // état complet renvoyé par l'API
 let filter = "new";
@@ -69,6 +69,7 @@ $$(".tab").forEach((tab) => tab.addEventListener("click", () => go(tab.dataset.g
 function renderAll() {
   if (!S) return;
   renderNow();
+  renderPrep();
   renderPads();
   renderStandalone();
   renderBindings();
@@ -125,6 +126,66 @@ function renderNow() {
   $("#lblPause").textContent = st.paused ? t("Lecture") : t("Pause");
   $("#icoPause").innerHTML = st.paused ? '<path d="M8 5v14l11-7z"/>' : '<path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/>';
 }
+
+function renderPrep() {
+  const c = S.status.conversion;
+  const failed = c ? c.failed : [];
+  $("#prep").hidden = !failed.length;
+  $("#prepText").textContent = failed.map((f) => t(f.reason === "space" ? "Place insuffisante sur la carte pour {file}" : "Conversion impossible de {file}", { file: base(f.path) })).join(" - ");
+  const locked = !!S.status.preparing;
+  const wasLocked = !$("#lock").hidden;
+  $("#lock").hidden = !locked;
+  document.body.classList.toggle("is-locked", locked);
+  $("#app").inert = locked;
+  renderReport();
+  if (wasLocked && !locked) load();
+  if (!locked || !c) return;
+  closeSheet();
+  $("#lockTotal").textContent = t("Total : {percent} %", { percent: c.total });
+  $("#lockTotalBar").style.width = c.total + "%";
+  const label = { done: t("Prête"), waiting: t("En attente"), failed: t("Échec") };
+  renderGauges(S.status.health);
+  $("#lockList").innerHTML = c.items.map((i) => `<li class="is-${i.state}"><div class="lock__row"><span>${esc(base(i.path))}</span><small>${i.state === "active" ? i.percent + " %" : label[i.state]}</small></div>
+    <div class="prep__bar"><i style="width:${i.state === "failed" ? 0 : i.percent}%"></i></div></li>`).join("");
+}
+
+function renderGauges(h) {
+  const cpu = h && h.cpu != null, temp = h && h.temp != null;
+  $("#gauges").hidden = !(cpu || temp);
+  $("#cpuGauge").hidden = !cpu;
+  $("#tempGauge").hidden = !temp;
+  if (cpu) { $("#cpuValue").textContent = h.cpu + " %"; $("#cpuBar").style.width = h.cpu + "%"; }
+  if (temp) {
+    $("#tempValue").textContent = h.temp + " °C";
+    $("#tempMark").style.left = Math.min(100, Math.max(0, (h.temp - 30) / 60 * 100)) + "%";
+    $("#tempText").textContent = h.temp >= 80 ? t("Trop chaud : le Pi ralentit fortement, aérez le boîtier.")
+      : h.temp >= 70 ? t("Chaud : un dissipateur ou un ventilateur serait utile.") : t("Tout va bien.");
+  }
+}
+
+function reasonText(reason) {
+  return { space: t("Place insuffisante sur la carte SD"), stalled: t("La conversion n'avançait plus"),
+    incomplete: t("La copie pivotée est incomplète"), unreadable: t("Fichier illisible") }[reason] || t("La conversion a échoué");
+}
+
+function renderReport() {
+  const list = S.status.report || [];
+  $("#report").hidden = !list.length;
+  if (!list.length) return;
+  $("#reportList").innerHTML = list.map((e) => `<li><b>${esc(base(e.path))}</b><span>${esc(reasonText(e.reason))}</span>
+    <small class="muted">${esc(new Date(e.t * 1000).toLocaleTimeString())} - ${esc(e.detail || "")}</small></li>`).join("");
+}
+$("#reportOk").addEventListener("click", () => api("POST", "/api/report/ack").then(setState).catch((e) => toast(e.message, "err")));
+
+function setOrientation(value) {
+  api("PUT", "/api/settings", { orientation: value }).then(setState).catch((e) => toast(e.message, "err"));
+}
+$("#lockCancel").addEventListener("click", () => {
+  if (confirm(t("Arrêter la préparation et revenir en paysage ?"))) setOrientation("landscape");
+});
+$("#lockFlip").addEventListener("click", () => {
+  if (confirm(t("Changer de sens ? La préparation recommence."))) setOrientation(S.settings.orientation === "portrait_right" ? "portrait_left" : "portrait_right");
+});
 
 function keyCap(b) {
   return `<span class="kc">${esc(human(b.key_name) || "#" + b.key_code)}</span>`;
@@ -592,6 +653,7 @@ function connect() {
     renderUpdateNotice();
     renderPairing(d.status.pairing);
     renderWorking();
+    renderPrep();
     if (newUpdate && $('.view[data-view="settings"]').classList.contains("is-active")) loadUpd();
     if (d.status.volume !== undefined) S.settings.volume = d.status.volume;
     renderNow(); renderPads(); renderInputs(); renderSettings();

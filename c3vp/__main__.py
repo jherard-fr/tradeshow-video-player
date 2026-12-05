@@ -72,6 +72,7 @@ async def main():
     finally:
         for t in tasks:
             t.cancel()
+        await engine.stop()
         await player.stop()
 
 

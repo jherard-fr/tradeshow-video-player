@@ -9,6 +9,8 @@ import tempfile
 import threading
 from pathlib import Path
 
+from .orientation import ORIENTATIONS
+
 IS_LINUX = sys.platform.startswith("linux")
 
 # Répertoires (surchargés par variables d'environnement pour le dev sous Windows)
@@ -36,6 +38,7 @@ DEFAULT_SETTINGS = {
     "image_pauses_video": True, # la vidéo en dessous est mise en pause pendant l'image
     "same_button_restarts": True,
     "volume": 100,
+    "orientation": "landscape", # ou "portrait_right" / "portrait_left" (écran tourné)
     # Avancé (matériel)
     "hwdec": "v4l2m2m",        # sans copie : seul réglage fluide en 1080p sur le Pi 3B+
     "vo": "gpu",
@@ -215,6 +218,8 @@ def validate_settings(values: dict) -> dict:
             out[k] = int(num) if isinstance(default, int) else round(num, 2)
         else:
             s = str(v).strip()
+            if k == "orientation" and s not in ORIENTATIONS:
+                raise ValueError("Orientation invalide")
             if k == "image_mode" and s not in ("hold", "toggle"):
                 raise ValueError("Mode image invalide")
             if k == "fade_method" and s not in ("overlay", "brightness", "none"):

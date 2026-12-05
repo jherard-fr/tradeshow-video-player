@@ -25,6 +25,9 @@ PORTAL_IP = os.environ.get("C3VP_PORTAL_IP", "10.42.0.1")
 ALLOWED_HOSTS = {PORTAL_IP, "player.lan", "crystal.lan", "localhost", "127.0.0.1"}
 COOKIE = "c3vp_session"
 OPEN_API = {"/api/health", "/api/auth", "/api/auth/login"}   # sans mot de passe
+PREPARING = "Préparation des vidéos pour le portrait en cours : patientez ou revenez en paysage"
+# Ce qui reste possible pendant la préparation : orientation, accès, redémarrage
+OPEN_WHILE_PREPARING = ("/api/settings", "/api/auth", "/api/system/", "/api/report/")
 HW_KEYS = {"hwdec", "vo", "gpu_context", "audio_device", "drm_mode", "fade_method"}
 
 
@@ -89,10 +92,15 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
         path = request.url.path
         if path.startswith("/api/") and path not in OPEN_API and not signed_in(request):
             resp = JSONResponse({"error": "Mot de passe requis"}, status_code=401)
+        elif (engine.preparing and request.method not in ("GET", "HEAD") and path.startswith("/api/")
+                and not path.startswith(OPEN_WHILE_PREPARING)):
+            resp = JSONResponse({"error": PREPARING}, status_code=409)
         else:
             resp = await call_next(request)
         if request.url.path.startswith("/api/"):
             resp.headers["Cache-Control"] = "no-store"
+        else:       # après une mise à jour, jamais une ancienne interface en cache
+            resp.headers.setdefault("Cache-Control", "no-cache")
         return resp
 
     # ---------- helpers ----------
@@ -401,7 +409,10 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
     @app.put("/api/settings")
     async def put_settings(request: Request):
         d = await body(request)
+        if engine.preparing and set(d) - {"orientation"}:
+            raise HTTPException(409, PREPARING)
         before = {k: store.settings.get(k) for k in HW_KEYS}
+        before_orientation = store.settings.get("orientation")
         try:
             store.update_settings(d)
         except ValueError as e:
@@ -409,11 +420,18 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
         after = {k: store.settings.get(k) for k in HW_KEYS}
         if before != after and hasattr(engine.player, "restart_with"):
             await engine.player.restart_with(store.settings)
+        elif before_orientation != store.settings.get("orientation"):
+            await engine.apply_orientation()
         elif "mute_all" in d or "volume" in d:
             if "volume" in d:
                 engine.muted = False
             await engine.apply_volume()
         engine.notify()
+        return full_state()
+
+    @app.post("/api/report/ack")
+    async def acknowledge_report():
+        await engine.acknowledge_report()
         return full_state()
 
     # ---------- télécommande virtuelle ----------

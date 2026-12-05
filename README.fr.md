@@ -13,6 +13,7 @@ Une réalisation de [Crystal Trois](https://crystal-trois.com) - [video-player.c
 - Un bouton peut afficher une **image de la clé USB tant qu'il est enfoncé**.
 - Pause, retour à la boucle, volume et son coupé depuis la télécommande.
 - Durée du fondu et pause de fin réglables ; son coupé global ou par vidéo.
+- **Écran en portrait** : les vidéos et les images se copient telles quelles, le lecteur les pivote lui-même.
 - Administration web (français et anglais) depuis un téléphone par le **Wi-Fi du lecteur** (en scannant les deux QR codes, ou à l'adresse http://10.42.0.1), ou depuis **tout appareil du réseau local** quand le lecteur est relié par un **câble Ethernet**.
 - **Mises à jour depuis GitHub** : l'interface annonce une nouvelle version, montre son contenu et l'installe, avec autotest, contrôle de santé et **retour arrière automatique**.
 - À l'allumage, et tant qu'il n'y a pas de vidéo stand alone ou de clé USB, l'écran montre le logo, un QR code et **l'adresse IP du lecteur** ; à l'allumage, un compte à rebours de 15 secondes précède la vidéo.
@@ -246,6 +247,12 @@ ffmpeg -i source.mov -c:v libx264 -preset slow -crf 20 -profile:v high -level 4.
 ```
 
 Ajouter `-r 30` (ou `-r 25`) pour une source en 50 ou 60 images/s.
+
+## Écran en portrait
+
+Dans *Réglages > Orientation de l'écran*, choisir le sens dans lequel le téléviseur est tourné. L'écran au logo reparaît quelques secondes : s'il est à l'envers, choisir l'autre sens.
+
+Le Pi 3B+ ne sait pas tourner sa sortie vidéo d'un quart de tour. Le logo, les QR codes, le compte à rebours et les images sont donc composés pivotés, et **chaque vidéo affectée** (boucle et boutons) est copiée une fois, pivotée, sur la carte SD, en arrière-plan, pendant que la lecture continue. Repères mesurés sur un Pi 3B+ : environ 3,5 fois la durée de la vidéo en 1080p, 1,1 fois en 720p, et au plus 1 Mo par seconde de vidéo. Pendant la préparation, le lecteur est indisponible : la TV et l'interface montrent l'avancement par vidéo et au global ; on peut annuler en revenant en paysage. Les fichiers de la clé USB ne sont jamais modifiés. Prévoir un dissipateur pour les longues conversions. La charge du processeur et la température sont affichées ; une erreur ou un blocage (3 minutes sans avancer) fait l'objet d'un rapport, montré 10 secondes sur la TV et gardé dans l'administration jusqu'à ce que vous l'acquittiez.
 
 ## Mises à jour
 

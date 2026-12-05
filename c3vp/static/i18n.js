@@ -224,7 +224,40 @@ const I18N = /*JSON*/{
   "Un Minitel des années 80 transformé en terminal de conversation avec une IA.": "A 1980s French Minitel turned into an AI chat terminal.",
   "L'application iPhone qui annonce vos morceaux à la voix, comme à la radio dans les années 80.": "The iPhone app that announces your tracks out loud, like 1980s radio.",
   "Enregistrement et transcription par IA des réunions, conférences et entretiens.": "AI recording and transcription for meetings, conferences and interviews.",
-  "Aide à la décision : un collège d'experts tenus par plusieurs IA débat de votre projet et remet un rapport.": "Decision support: a panel of experts played by several AIs debates your project and delivers a report."
+  "Aide à la décision : un collège d'experts tenus par plusieurs IA débat de votre projet et remet un rapport.": "Decision support: a panel of experts played by several AIs debates your project and delivers a report.",
+  "Orientation de l'écran": "Screen orientation",
+  "Paysage": "Landscape",
+  "Portrait, tourné vers la droite": "Portrait, turned to the right",
+  "Portrait, tourné vers la gauche": "Portrait, turned to the left",
+  "Au changement, l'écran au logo reparaît quelques secondes : il doit être à l'endroit, sinon choisissez l'autre sens.": "After a change, the logo screen comes back for a few seconds: it must be upright, otherwise pick the other direction.",
+  "Préparation des vidéos pour le portrait": "Preparing videos for portrait",
+  "Place insuffisante sur la carte pour {file}": "Not enough space on the card for {file}",
+  "Conversion impossible de {file}": "Could not convert {file}",
+  "En portrait, le lecteur prépare lui-même une copie pivotée de chaque vidéo affectée, une seule fois : comptez trois à quatre fois sa durée en 1080p. Pendant la préparation, le lecteur est indisponible.": "In portrait, the player prepares a rotated copy of each assigned video by itself, only once: allow three to four times its duration in 1080p. The player is unavailable while preparing.",
+  "Vidéos non préparées pour le portrait": "Videos not prepared for portrait",
+  "Le lecteur est indisponible jusqu'à la fin. Vous pouvez fermer cette page : le travail continue.": "The player is unavailable until this is done. You can close this page: the work goes on.",
+  "La TV doit montrer le logo à l'endroit. S'il est à l'envers, inversez le sens.": "The TV must show the logo upright. If it is upside down, flip the direction.",
+  "Inverser le sens": "Flip direction",
+  "Annuler et revenir en paysage": "Cancel and go back to landscape",
+  "Total : {percent} %": "Total: {percent}%",
+  "Prête": "Ready",
+  "Échec": "Failed",
+  "Préparation": "Preparing",
+  "Arrêter la préparation et revenir en paysage ?": "Stop preparing and go back to landscape?",
+  "Changer de sens ? La préparation recommence.": "Flip direction? Preparation starts again.",
+  "Processeur": "Processor",
+  "Température": "Temperature",
+  "Trop chaud : le Pi ralentit fortement, aérez le boîtier.": "Too hot: the Pi is slowing down a lot, give the case some air.",
+  "Chaud : un dissipateur ou un ventilateur serait utile.": "Hot: a heatsink or a fan would help.",
+  "Tout va bien.": "All is well.",
+  "Problème pendant la préparation": "Problem while preparing",
+  "Pour réessayer, repassez en paysage puis en portrait.": "To try again, switch to landscape and back to portrait.",
+  "J'ai compris": "Got it",
+  "Place insuffisante sur la carte SD": "Not enough space on the SD card",
+  "La conversion n'avançait plus": "The conversion stopped progressing",
+  "La copie pivotée est incomplète": "The rotated copy is incomplete",
+  "Fichier illisible": "Unreadable file",
+  "La conversion a échoué": "The conversion failed"
  },
  "server": {
   "JSON invalide": "Invalid JSON",
@@ -291,7 +324,9 @@ const I18N = /*JSON*/{
   "Contrôle de santé": "Health check",
   "la nouvelle version ne répond pas après redémarrage": "the new version does not respond after restart",
   "Version {version} installée": "Version {version} installed",
-  "Échec : {message}": "Failed: {message}"
+  "Échec : {message}": "Failed: {message}",
+  "Orientation invalide": "Invalid orientation",
+  "Préparation des vidéos pour le portrait en cours : patientez ou revenez en paysage": "Videos are being prepared for portrait: please wait or go back to landscape"
  }
 }/*FIN*/;
 

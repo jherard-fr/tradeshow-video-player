@@ -292,3 +292,32 @@ body.is-working .transport,body.is-working #pads,body.is-working #standaloneCard
 .about__note{font-size:12.5px;text-align:center;margin-top:18px}
 @media (max-width:440px){.tab{min-width:62px;padding:8px 5px}}
 @media (max-width:350px){.tab{min-width:0;font-size:10px;padding:8px 4px}}
+
+/* Préparation des vidéos pour le portrait */
+.prep{display:grid;gap:10px;padding:16px 18px;margin-top:12px}
+.prep[hidden],.prep__bar[hidden]{display:none}
+.prep small{overflow-wrap:anywhere}
+.prep__bar{height:6px;border-radius:3px;background:rgba(255,255,255,.09);overflow:hidden}
+.prep__bar i{display:block;height:100%;width:0;background:var(--emerald);transition:width .6s}
+.seg[data-setting-seg="orientation"]{grid-auto-flow:row}
+.lock{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:16px;background:rgba(5,8,7,.92)}
+.lock[hidden]{display:none}
+body.is-locked{overflow:hidden}
+.lock__panel{display:grid;gap:14px;width:min(520px,100%);max-height:calc(100vh - 32px);overflow:auto;padding:22px}
+.lock__panel h2,.lock__panel p{margin:0}
+.lock__total{display:grid;gap:8px}
+.lock__total .prep__bar{height:10px}
+.lock__list{list-style:none;margin:0;padding:0;display:grid;gap:12px}
+.lock__list li{display:grid;gap:6px}
+.lock__row{display:flex;justify-content:space-between;gap:12px;font-size:13.5px}
+.lock__row span{overflow-wrap:anywhere}
+.lock__row small{flex:none;color:var(--mist)}
+.lock__panel .row{flex-wrap:wrap}
+.gauges{display:grid;gap:12px;padding-top:6px;border-top:1px solid var(--line)}
+.gauge{display:grid;gap:6px}
+.gauges[hidden],.gauge[hidden]{display:none}
+.scale{position:relative;height:8px;margin:4px 0;border-radius:4px;background:linear-gradient(90deg,#17b076 0 66.6%,#e2a437 66.6% 83.3%,#de5648 83.3%)}
+.scale b{position:absolute;top:-5px;width:6px;height:18px;margin-left:-3px;border-radius:3px;background:var(--quartz);box-shadow:0 0 0 2px rgba(5,8,7,.8);transition:left .6s}
+.lock--report{z-index:70}
+.lock--report h2{color:#f09a8f}
+.lock--report .lock__list li{gap:3px;overflow-wrap:anywhere}

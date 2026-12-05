@@ -3,14 +3,16 @@ télécommande, fondus au noir, pause, retour, images tenues."""
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
 import time
 from pathlib import Path
 from typing import Callable
 
-from . import media, screens, system, wificard
+from . import media, orientation, screens, system, wificard
 from .config import DATA_DIR, LOGO_SCREEN, MEDIA_ROOT, RUN_DIR, Store
 from .player import BasePlayer
+from .rotator import Rotator
 
 log = logging.getLogger("c3vp.engine")
 
@@ -29,6 +31,9 @@ HOME_KEYS = {14, 111}       # retour arrière, suppression
 VOLUME_REPEAT_S = 0.15      # cadence quand la touche reste enfoncée
 VOLUME_SAVE_S = 2.0         # écriture différée : épargne la carte SD
 ADDRESS_CHECK_S = 3.0       # écran logo : suivi des connexions
+ROTATION_CHECK_S = 2.0      # portrait : suivi des vidéos à préparer
+REPORT_TV_S = 10.0          # un rapport d'erreur reste ce temps sur la TV
+REPORT_KEPT = 20
 WIFI_HOLD_S = 30.0          # un téléphone en veille disparaît par moments
 CREDENTIALS_S = 15.0        # relecture du nom et du mot de passe du Wi-Fi
 BANNER_END_S = 7.0          # durée du dernier message d'appairage
@@ -46,7 +51,7 @@ class Engine:
         self.store = store
         self.player = player
         self.root = media_root
-        self.mode = "boot"          # boot | idle | standalone | manual | end_pause
+        self.mode = "boot"          # boot | idle | preparing | standalone | manual | end_pause
         self.current: str | None = None   # chemin relatif en cours
         self.current_key: int | None = None
         self.paused = False
@@ -62,6 +67,15 @@ class Engine:
         self.pairing: dict | None = None         # appairage Bluetooth en cours
         self._banner_task: asyncio.Task | None = None
         self._address_task: asyncio.Task | None = None
+        self._rotation_task: asyncio.Task | None = None
+        self.rotator = Rotator(store.path.parent / "rotated", on_change=self.notify,
+                               on_failure=self.add_report)
+        self.health = system.Health()
+        self.load: dict | None = None            # charge et température pendant la préparation
+        self._report_path = store.path.parent / "report.json"
+        self.report: list[dict] = self._read_report()     # à acquitter
+        self._report_task: asyncio.Task | None = None
+        self._source: str | None = None          # fichier réellement chargé
         self.image_key: int | None = None
         self._image_paused_video = False
         self._task: asyncio.Task | None = None
@@ -91,6 +105,8 @@ class Engine:
             "current_key": self.current_key, "paused": self.paused,
             "image_key": self.image_key, "usb": self.usb, "last_key": self.last_key,
             "countdown": self.countdown, "pairing": self.pairing,
+            "conversion": self.rotator.state(), "preparing": self.preparing,
+            "health": self.load if self.preparing else None, "report": self.report,
             "volume": int(self.store.settings.get("volume", 100)), "muted": self.muted,
             "learning": self._learn is not None and not self._learn.done(),
         }
@@ -101,12 +117,170 @@ class Engine:
         await self._run(self._boot())
         asyncio.create_task(self.prepare_overlays())
         self._address_task = asyncio.create_task(self._watch_address())
+        self._rotation_task = asyncio.create_task(self._watch_rotation())
+
+    async def stop(self):
+        watchers = [t for t in (self._address_task, self._rotation_task, self._report_task) if t]
+        for task in watchers:                  # eux d'abord : ils lancent des transitions
+            task.cancel()
+        if watchers:
+            await asyncio.wait(watchers)
+        if self._task and not self._task.done():
+            self._task.cancel()
+            await asyncio.wait([self._task])
+        await self.rotator.stop()
+
+    # ---------- portrait ----------
+    @property
+    def turn(self) -> int:
+        return orientation.turn_of(self.store.settings)
+
+    def _used_videos(self) -> list[tuple[str, Path]]:
+        """Vidéos affectées, la boucle stand alone d'abord."""
+        rels = [(self.store.standalone or {}).get("path")]
+        rels += [b.get("target") for b in self.store.bindings if b["action"] == "video"]
+        found = [(rel, self._abs(rel)) for rel in dict.fromkeys(rels) if rel]
+        return [(rel, full) for rel, full in found if full]
+
+    def _playable(self, rel: str) -> str:
+        """Copie pivotée si elle est prête ; sinon l'original (couché)."""
+        full = self._abs(rel)
+        if full and self.turn:
+            return str(self.rotator.ready(full, self.turn) or full)
+        return str(full)
+
+    def sync_rotation(self):
+        self.rotator.sync(self._used_videos(), self.turn)
+
+    @property
+    def preparing(self) -> bool:
+        """Des copies pivotées restent à fabriquer : le lecteur est indisponible
+        (la TV et l'interface montrent l'avancement)."""
+        turn = self.turn
+        return bool(turn and self.rotator.turn == turn and self.rotator.pending())
+
+    async def _watch_rotation(self):
+        while True:
+            try:
+                self.sync_rotation()
+                await self.refresh_preparation()
+            except Exception:
+                log.exception("préparation des vidéos pour le portrait")
+            await asyncio.sleep(ROTATION_CHECK_S)
+
+    async def refresh_preparation(self):
+        """Entre dans l'écran de préparation, en montre l'avancement sur la TV,
+        puis reprend la lecture quand toutes les copies sont prêtes."""
+        if self.countdown is not None:
+            return
+        busy = self._task is not None and not self._task.done()
+        if self.preparing:
+            self.load = self.health.sample()
+            self.notify()
+            if self.mode != "preparing":
+                if self.image_key is not None:
+                    await self._image_off()
+                await self._run(self._go_standalone())
+            await self._preparation_progress()
+        elif self.mode == "preparing" and not busy:
+            if not self._report_showing:
+                await self.player.hide_banner()
+            await self._run(self._go_standalone())
+
+    async def _preparation_progress(self):
+        """Avancement sur la TV, mis à jour sans recharger l'écran."""
+        state = self.rotator.state()
+        if not state or self.mode != "preparing" or self._report_showing:
+            return
+        try:
+            patch = await asyncio.to_thread(media.progress_patch, state, self.player.width,
+                                            self.player.height, STAMP_DIR / "progress", self.turn,
+                                            self.load)
+            await self.player.show_banner(*patch)
+        except Exception as e:      # confort : la préparation continue sans le panneau
+            log.warning("avancement non affiché : %s", e)
+
+    async def _show_preparing(self):
+        try:
+            address = await system.lan_address()
+            base, items = screens.preparing_layout(address)
+            screen = await asyncio.to_thread(screens.render, base, items, STAMP_DIR, self.turn)
+        except Exception as e:
+            log.warning("écran de préparation non composé : %s", e)
+            screen = LOGO_SCREEN
+        await self._play(str(screen), loop=True, mute=True, mode="preparing", key=None,
+                         fade=self.level > 0, is_abs=True)
+        await self._preparation_progress()
+
+    # ---------- rapport d'erreurs ----------
+    def _read_report(self) -> list[dict]:
+        try:
+            data = json.loads(self._report_path.read_text(encoding="utf-8"))
+            return [e for e in data if isinstance(e, dict) and e.get("path") and e.get("reason")]
+        except (OSError, ValueError, TypeError):
+            return []
+
+    def _write_report(self):
+        try:
+            self._report_path.parent.mkdir(parents=True, exist_ok=True)
+            self._report_path.write_text(json.dumps(self.report), encoding="utf-8")
+        except OSError as e:
+            log.warning("rapport non enregistré : %s", e)
+
+    def add_report(self, path: str, reason: str, detail: str):
+        """Erreur ou blocage : gardé jusqu'à l'acquittement dans
+        l'administration, montré quelques secondes sur la TV."""
+        entry = {"path": path, "reason": reason, "detail": detail, "t": int(time.time())}
+        others = [e for e in self.report if (e["path"], e["reason"]) != (path, reason)]
+        self.report = [*others, entry][-REPORT_KEPT:]
+        self._write_report()
+        if self._report_task and not self._report_task.done():
+            self._report_task.cancel()
+        self._report_task = asyncio.get_running_loop().create_task(self._show_report())
+        self.notify()
+
+    @property
+    def _report_showing(self) -> bool:
+        return self._report_task is not None and not self._report_task.done()
+
+    async def _show_report(self):
+        try:
+            patch = await asyncio.to_thread(media.report_patch, self.report, self.player.width,
+                                            self.player.height, STAMP_DIR / "report", self.turn)
+            await self.player.show_banner(*patch)
+        except Exception as e:      # confort : le rapport reste dans l'administration
+            log.warning("rapport non affiché sur la TV : %s", e)
+        await asyncio.sleep(REPORT_TV_S)
+        await self.player.hide_banner()
+        self._report_task = None
+        await self._preparation_progress()      # sans effet hors préparation
+
+    async def acknowledge_report(self):
+        self.report = []
+        self._write_report()
+        if self._report_showing:
+            self._report_task.cancel()
+            self._report_task = None
+            await self.player.hide_banner()
+            await self._preparation_progress()
+        self.notify()
+
+    async def apply_orientation(self):
+        """Changement d'orientation : l'écran au logo reparaît quelques
+        secondes, pour vérifier qu'on a choisi le bon sens."""
+        if self.image_key is not None:
+            await self._image_off()
+        await self.player.hide_banner()
+        self.sync_rotation()
+        await self._run(self._boot())
+        asyncio.create_task(self.prepare_overlays())
 
     async def _boot(self):
         """Au démarrage : écran au logo (QR code et adresse IP) avec compte à
         rebours, puis la vidéo stand alone. Toute action l'écourte (voir
         _run). Sans vidéo stand alone réglée, l'écran au logo reste."""
-        if self.splash_s > 0 and self.store.standalone:
+        self.sync_rotation()
+        if self.splash_s > 0 and self.store.standalone and not self.preparing:
             try:
                 await self._splash()
             finally:
@@ -134,7 +308,7 @@ class Engine:
     async def _draw_countdown(self, left: int):
         try:
             patch = await asyncio.to_thread(media.countdown_patch, left, self.player.width,
-                                            self.player.height, STAMP_DIR / "countdown")
+                                            self.player.height, STAMP_DIR / "countdown", self.turn)
             await self.player.show_countdown(*patch)
         except Exception as e:      # confort : l'attente continue sans le chiffre
             log.warning("compte à rebours non affiché : %s", e)
@@ -159,12 +333,11 @@ class Engine:
 
     async def _run(self, coro):
         """Une seule transition à la fois : la nouvelle annule la précédente."""
-        if self._task and not self._task.done():
+        while self._task and not self._task.done():
             self._task.cancel()
-            try:
-                await self._task
-            except (asyncio.CancelledError, Exception):
-                pass
+            # wait() et non « await tâche » : si l'appelant est lui-même annulé
+            # (arrêt du moteur), son annulation ne doit pas être avalée
+            await asyncio.wait([self._task])
         self._task = asyncio.create_task(coro)
         self._task.add_done_callback(self._task_done)
         return self._task
@@ -203,11 +376,12 @@ class Engine:
         else:
             self.level = 0.0
             await self.player.set_brightness(-100)
-        path = rel_or_abs if is_abs else str(self._abs(rel_or_abs))
+        path = rel_or_abs if is_abs else self._playable(rel_or_abs)
+        self._source = path
         ok = await self.player.load(path, loop=loop, volume=0)
         if not ok:
             log.warning("lecture impossible : %s", path)
-            if mode != "idle":
+            if mode not in ("idle", "preparing"):
                 await self._show_idle()
             return
         self.mode, self.current, self.current_key, self.paused = mode, (None if is_abs else rel_or_abs), key, False
@@ -262,7 +436,7 @@ class Engine:
         self._idle_key, self._idle_address = situation, situation[3]
         try:
             base, items = screens.layout(*situation)
-            return await asyncio.to_thread(screens.render, base, items, STAMP_DIR)
+            return await asyncio.to_thread(screens.render, base, items, STAMP_DIR, self.turn)
         except Exception as e:
             log.warning("écran d'attente non composé : %s", e)
             return LOGO_SCREEN
@@ -307,7 +481,7 @@ class Engine:
             return
         try:
             patch = await asyncio.to_thread(media.banner_patch, lines, self.player.width,
-                                            self.player.height, STAMP_DIR / "banner")
+                                            self.player.height, STAMP_DIR / "banner", self.turn)
             await self.player.show_banner(*patch)
         except Exception as e:      # confort : l'appairage continue sans le bandeau
             log.warning("bandeau d'appairage non affiché : %s", e)
@@ -318,6 +492,10 @@ class Engine:
             self._banner_task = asyncio.create_task(later())
 
     async def _go_standalone(self, fade: bool = True):
+        self.sync_rotation()
+        if self.preparing:
+            await self._show_preparing()
+            return
         sa = self.store.standalone
         if sa and self._abs(sa.get("path")):
             await self._play(sa["path"], loop=False, mute=bool(sa.get("mute")), mode="standalone",
@@ -380,6 +558,9 @@ class Engine:
 
     async def key_down(self, code: int, name: str = "", source: str = "remote"):
         self.last_key = {"code": code, "name": name, "t": time.time(), "source": source}
+        if self.preparing:          # lecteur indisponible pendant la préparation
+            self.notify()
+            return
         if self._learn and not self._learn.done():
             self._learn.set_result({"code": code, "name": name})
             self.notify()
@@ -410,7 +591,7 @@ class Engine:
     async def key_repeat(self, code: int):
         """Touche maintenue : seul le volume progresse en continu."""
         learning = self._learn is not None and not self._learn.done()
-        if learning or code not in (KEY_VOLUMEUP, KEY_VOLUMEDOWN) or self.store.binding_for(code):
+        if self.preparing or learning or code not in (KEY_VOLUMEUP, KEY_VOLUMEDOWN) or self.store.binding_for(code):
             return
         if time.monotonic() - self._last_volume_step >= VOLUME_REPEAT_S:
             await self.volume_key(code)
@@ -510,7 +691,7 @@ class Engine:
             return None
         try:
             return await asyncio.to_thread(media.render_overlay, rel, self.player.width,
-                                           self.player.height, OVERLAY_DIR, self.root)
+                                           self.player.height, OVERLAY_DIR, self.root, self.turn)
         except Exception as e:
             log.error("image %s illisible : %s", rel, e)
             return None
@@ -522,7 +703,7 @@ class Engine:
             if not address:
                 return bgra
             return await asyncio.to_thread(media.stamp_overlay, bgra, self.player.width,
-                                           self.player.height, address, STAMP_DIR)
+                                           self.player.height, address, STAMP_DIR, self.turn)
         except Exception as e:      # confort : l'image s'affiche quoi qu'il arrive
             log.warning("adresse IP non ajoutée : %s", e)
             return bgra
@@ -554,5 +735,5 @@ class Engine:
     async def reload_standalone_if_current(self):
         """Après changement de la vidéo stand alone : l'appliquer si elle tourne."""
         self.wifi_card()
-        if self.mode in ("standalone", "idle"):
+        if self.mode in ("standalone", "idle", "preparing"):
             await self._run(self._go_standalone())

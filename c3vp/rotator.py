@@ -1,0 +1,337 @@
+"""Copies pivotées des vidéos pour un écran en portrait.
+
+Le Pi prépare chaque vidéo utilisée une seule fois, en arrière-plan, pendant
+que la lecture continue. Décodage par le processeur, encodage par le bloc
+matériel. Ne JAMAIS demander à ffmpeg le décodeur matériel h264_v4l2m2m :
+pendant que mpv décode, il fait planter le pilote vidéo du noyau (Pi 3B+)."""
+from __future__ import annotations
+
+import asyncio
+import collections
+import hashlib
+import json
+import logging
+import os
+import shutil
+import subprocess
+import sys
+from pathlib import Path
+from typing import Callable
+
+log = logging.getLogger("c3vp.rotator")
+
+RECIPE = 1                      # à changer si la commande ffmpeg change
+BOX_W, BOX_H = 1080, 1920       # écran vu par le public
+RESERVE = 1_000_000_000         # place toujours laissée libre (mises à jour...)
+STALL_S = 180                   # sans progression : conversion abandonnée
+HW_ENCODER_DEVICE = Path("/dev/video11")
+
+
+def output_name(full: Path, turn: int) -> str:
+    st = full.stat()
+    key = f"{full}|{st.st_size}|{int(st.st_mtime)}|{turn}|{RECIPE}"
+    return hashlib.sha1(key.encode()).hexdigest()[:20] + ".mp4"
+
+
+def fitted_size(width: int, height: int) -> tuple[int, int]:
+    """Taille vue par le public : ajustée à l'écran vertical, sans agrandir,
+    dimensions paires."""
+    if width <= 0 or height <= 0:
+        return BOX_W, BOX_H
+    ratio = min(1.0, BOX_W / width, BOX_H / height)
+    return max(2, int(width * ratio / 2) * 2), max(2, int(height * ratio / 2) * 2)
+
+
+def video_filter(turn: int, width: int, height: int) -> str:
+    """Met la vidéo (paysage ou portrait) à la taille voulue puis la pivote.
+    L'encodeur du Pi reçoit des largeurs multiples de 32 et des hauteurs
+    multiples de 16 (1080 au plus), complétées de noir."""
+    w, h = fitted_size(width, height)
+    out_w, out_h = -(-h // 32) * 32, min(1080, -(-w // 16) * 16)     # après le quart de tour
+    return (f"scale={w}:{h},setsar=1,transpose={2 if turn == 90 else 1},"
+            f"pad={out_w}:{out_h}:{(out_w - h) // 2}:{(out_h - w) // 2},format=yuv420p")
+
+
+def video_bitrate(width: int, height: int) -> int:
+    """8 Mbit/s pour un plein écran, moins pour une petite image : la carte SD
+    et le temps d'écriture sont comptés."""
+    w, h = fitted_size(width, height)
+    return max(1_500_000, min(8_000_000, int(8_000_000 * w * h / (BOX_W * BOX_H))))
+
+
+def command(src: Path, dst: Path, turn: int, info: dict, hardware: bool) -> list[str]:
+    low = ["nice", "-n", "19"] if shutil.which("nice") else []
+    if shutil.which("ionice"):
+        low += ["ionice", "-c", "3"]
+    rate = video_bitrate(info.get("width", 0), info.get("height", 0))
+    encoder = ["-c:v", "h264_v4l2m2m"] if hardware else ["-c:v", "libx264", "-preset", "veryfast"]
+    audio = ["-c:a", "copy"] if info.get("audio") == "aac" else ["-c:a", "aac", "-b:a", "192k"]
+    fps = ["-r", "30"] if info.get("fps", 0) > 31 else []
+    # Aucune option de décodeur avant -i : voir l'avertissement en tête
+    return [*low, "ffmpeg", "-hide_banner", "-nostdin", "-v", "error", "-y", "-i", str(src),
+            "-map", "0:v:0", "-map", "0:a:0?",
+            "-vf", video_filter(turn, info.get("width", 0), info.get("height", 0)), *fps,
+            *encoder, "-b:v", str(rate), *audio,
+            "-progress", "pipe:1", "-nostats", "-f", "mp4", str(dst)]
+
+
+def inspect(src: Path) -> dict:
+    out = subprocess.run(
+        ["ffprobe", "-v", "error", "-print_format", "json", "-show_format", "-show_streams", str(src)],
+        capture_output=True, text=True, timeout=60)
+    data = json.loads(out.stdout or "{}")
+    streams = data.get("streams", [])
+    v = next((s for s in streams if s.get("codec_type") == "video"
+              and not s.get("disposition", {}).get("attached_pic")), {})
+    a = next((s for s in streams if s.get("codec_type") == "audio"), {})
+    try:
+        num, den = (v.get("avg_frame_rate") or "0/1").split("/")
+        fps = float(num) / float(den) if float(den) else 0.0
+    except ValueError:
+        fps = 0.0
+    width, height = int(v.get("width") or 0), int(v.get("height") or 0)
+    try:                                     # pixels non carrés (vieux formats)
+        num, den = (v.get("sample_aspect_ratio") or "1:1").split(":")
+        if int(num) > 0 and int(den) > 0:
+            width = round(width * int(num) / int(den))
+    except ValueError:
+        pass
+    # Vidéo de téléphone filmée « couchée » avec une consigne de rotation
+    if any(abs(int(d.get("rotation", 0))) % 180 == 90 for d in v.get("side_data_list", [])):
+        width, height = height, width
+    try:
+        duration = float(data.get("format", {}).get("duration") or 0)
+    except ValueError:
+        duration = 0.0
+    return {"width": width, "height": height, "fps": fps, "duration": duration,
+            "audio": a.get("codec_name")}
+
+
+class ConversionError(RuntimeError):
+    def __init__(self, message: str, code: str = "failed"):
+        super().__init__(message)
+        self.code = code                # "failed" | "stalled" | "incomplete" | "unreadable"
+
+
+class Rotator:
+    """File d'attente des conversions : une seule à la fois."""
+
+    def __init__(self, out_dir: Path, on_change: Callable[[], None] | None = None,
+                 on_failure: Callable[[str, str, str], None] | None = None):
+        self.out_dir = out_dir
+        self.on_change = on_change or (lambda: None)
+        self.on_failure = on_failure or (lambda rel, reason, detail: None)
+        self.turn = 0
+        self.jobs: list[tuple[str, Path, str]] = []   # (nom sur la clé, source, copie)
+        self.failed: dict[str, str] = {}              # copie -> "space" | "failed"
+        self.active: tuple[str, Path, str] | None = None
+        self.progress = 0
+        self.batch: list[str] = []                    # copies de la préparation en cours
+        self.weights: dict[str, float] = {}           # part estimée de chaque copie
+        self._task: asyncio.Task | None = None
+        self._stopping: set[asyncio.Task] = set()     # annulées, encodeur pas encore rendu
+        for part in out_dir.glob("*.part"):           # restes d'une coupure de courant
+            part.unlink(missing_ok=True)
+
+    def ready(self, full: Path, turn: int) -> Path | None:
+        try:
+            out = self.out_dir / output_name(full, turn)
+        except OSError:
+            return None
+        return out if out.is_file() else None
+
+    def sync(self, wanted: list[tuple[str, Path]], turn: int):
+        """Liste des vidéos utilisées, la plus urgente d'abord."""
+        jobs = []
+        for rel, full in wanted if turn else []:
+            try:
+                jobs.append((rel, full, output_name(full, turn)))
+            except OSError:
+                continue
+        names = [j[2] for j in jobs]
+        if names != [j[2] for j in self.jobs]:
+            self.failed = {n: r for n, r in self.failed.items() if n in names and r != "space"}
+        self.turn, self.jobs = turn, jobs
+        pending = [j[2] for j in self.pending()]
+        self.batch = [n for n in names if n in self.batch or n in pending] if pending else []
+        if self.active and self.active[2] not in names:
+            self._cancel()
+        if (self._task is None or self._task.done()) and self._next():
+            self._task = asyncio.create_task(self._work())
+
+    def pending(self) -> list:
+        """Copies encore à fabriquer (hors échecs)."""
+        return [j for j in self.jobs if j[2] not in self.failed
+                and not (self.out_dir / j[2]).is_file()]
+
+    def state(self) -> dict | None:
+        """Ce que l'interface doit montrer ; None quand tout est prêt."""
+        if not self.turn:
+            return None
+        pending = self.pending()
+        failed = [{"path": rel, "reason": self.failed[name]}
+                  for rel, _, name in self.jobs if name in self.failed]
+        if not (pending or failed):
+            return None
+        items, done, total = [], 0.0, 0.0
+        for job in self.jobs:
+            rel, _, name = job
+            if name not in self.batch and job not in pending and name not in self.failed:
+                continue                      # copie faite lors d'une préparation passée
+            if name in self.failed:
+                state, percent = "failed", 100
+            elif job == self.active:
+                state, percent = "active", self.progress
+            elif job in pending:
+                state, percent = "waiting", 0
+            else:
+                state, percent = "done", 100
+            weight = self.weights.get(name, 1.0)
+            done, total = done + weight * percent, total + weight
+            items.append({"path": rel, "state": state, "percent": percent})
+        return {"active": self.active and self.active[0], "progress": self.progress,
+                "waiting": sum(i["state"] == "waiting" for i in items), "failed": failed,
+                "items": items, "total": int(done / total) if total else 0,
+                "pending": bool(pending)}
+
+    async def _weigh(self):
+        """Estime la durée de chaque copie (durée x taille de l'image) pour
+        que la progression globale avance régulièrement."""
+        for _, src, name in self.pending():
+            if name in self.weights:
+                continue
+            try:
+                info = await asyncio.to_thread(inspect, src)
+                weight = info["duration"] * max(info["width"] * info["height"], 300_000)
+            except Exception:                 # illisible : la conversion le dira
+                weight = 0
+            self.weights[name] = weight or 1.0
+
+    def _next(self):
+        return next((j for j in self.jobs if j[2] not in self.failed
+                     and not (self.out_dir / j[2]).is_file()), None)
+
+    def _cancel(self):
+        if self._task and not self._task.done():
+            self._task.cancel()
+            self._stopping.add(self._task)
+            self._task.add_done_callback(self._stopping.discard)
+        self._task = None
+        self.active = None
+
+    async def stop(self):
+        self._cancel()
+        if self._stopping:
+            await asyncio.wait(set(self._stopping))
+
+    async def _work(self):
+        me = asyncio.current_task()
+        if self._stopping:              # un seul encodage à la fois
+            await asyncio.wait(set(self._stopping))
+        await self._weigh()
+        while job := self._next():
+            await self._weigh()               # vidéos ajoutées entre-temps
+            if job not in self.jobs:
+                continue
+            self.active, self.progress = job, 0
+            self.on_change()
+            rel, src, name = job
+            try:
+                await self._convert(src, self.out_dir / name, self.turn)
+                log.info("copie pivotée prête : %s", rel)
+            except asyncio.CancelledError:
+                raise
+            except Exception as e:
+                if isinstance(e, OSError) and e.errno == 28:
+                    reason = "space"
+                else:
+                    reason = getattr(e, "code", "failed")
+                self.failed[name] = reason
+                log.error("conversion impossible de %s : %s", rel, e)
+                self.on_failure(rel, reason, str(e)[:300])
+            if self._task is me:
+                self.active = None
+                self.on_change()
+
+    def _make_room(self, need: int):
+        """Efface les copies les plus anciennes qui ne servent plus."""
+        keep = {j[2] for j in self.jobs}
+        spare = sorted((p for p in self.out_dir.glob("*.mp4") if p.name not in keep),
+                       key=lambda p: p.stat().st_mtime)
+        while shutil.disk_usage(self.out_dir).free < need + RESERVE:
+            if not spare:
+                raise OSError(28, "place insuffisante")
+            spare.pop(0).unlink(missing_ok=True)
+
+    async def _convert(self, src: Path, dst: Path, turn: int):
+        self.out_dir.mkdir(parents=True, exist_ok=True)
+        info = await asyncio.to_thread(inspect, src)
+        if not info["width"]:
+            raise ConversionError("aucun flux vidéo", "unreadable")
+        rate = video_bitrate(info["width"], info["height"])
+        self._make_room(int(info["duration"] * (rate + 200_000) / 8 * 1.15))
+        part = dst.with_suffix(".part")
+        hardware = sys.platform.startswith("linux") and HW_ENCODER_DEVICE.exists()
+        try:
+            try:
+                await self._ffmpeg(command(src, part, turn, info, hardware), info["duration"])
+            except ConversionError as e:
+                if not hardware:
+                    raise
+                log.warning("encodeur matériel en échec (%s), essai par le processeur", e)
+                await self._ffmpeg(command(src, part, turn, info, False), info["duration"])
+            done = (await asyncio.to_thread(inspect, part))["duration"]
+            if done < info["duration"] * 0.95 - 1:
+                raise ConversionError(f"copie incomplète ({done:.0f} s sur {info['duration']:.0f})",
+                                      "incomplete")
+            with open(part, "rb+") as f:
+                os.fsync(f.fileno())
+            os.replace(part, dst)
+        finally:
+            part.unlink(missing_ok=True)
+
+    async def _ffmpeg(self, args: list[str], duration: float):
+        proc = await asyncio.create_subprocess_exec(
+            *args, stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE)
+        errors: collections.deque[str] = collections.deque(maxlen=5)
+
+        async def drain():
+            async for line in proc.stderr:
+                errors.append(line.decode(errors="replace").strip())
+
+        reader = asyncio.create_task(drain())
+        clock = asyncio.get_running_loop().time
+        position, advanced = -1, clock()
+        try:
+            while True:
+                try:
+                    line = await asyncio.wait_for(proc.stdout.readline(),
+                                                  max(0.1, advanced + STALL_S - clock()))
+                except asyncio.TimeoutError:
+                    raise ConversionError(f"plus aucune progression depuis {STALL_S} s", "stalled")
+                if not line:
+                    break
+                key, _, value = line.decode(errors="replace").strip().partition("=")
+                if key == "out_time_us" and value.isdigit() and int(value) > position:
+                    position, advanced = int(value), clock()
+                elif clock() - advanced >= STALL_S:
+                    raise ConversionError(f"plus aucune progression depuis {STALL_S} s", "stalled")
+                if key == "out_time_us" and value.isdigit() and duration > 0:
+                    percent = min(99, int(int(value) / 1e6 / duration * 100))
+                    if percent != self.progress:
+                        self.progress = percent
+                        self.on_change()
+            code = await proc.wait()
+            await reader
+            if code:
+                raise ConversionError(f"ffmpeg code {code} : {' | '.join(errors)}")
+        finally:
+            if proc.returncode is None:
+                # Arrêt en douceur : ffmpeg rend proprement l'encodeur
+                proc.terminate()
+                try:
+                    await asyncio.wait_for(proc.wait(), 10)
+                except asyncio.TimeoutError:
+                    proc.kill()
+                    await proc.wait()
+            reader.cancel()

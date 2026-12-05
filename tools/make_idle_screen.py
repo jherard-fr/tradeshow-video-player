@@ -66,3 +66,25 @@ for j, row in enumerate(rows):
 centered(SITE, "georgia.ttf", 36, y0 + side + 34, (170, 182, 175), RIGHT)
 bg.save(IMG / "idle-screen.png", optimize=True)
 print("écrit :", IMG / "idle-screen.png")
+
+# ---------- portrait (1080 x 1920) : logo en haut, colonne de droite dessous ----------
+PW, PH, MIDDLE, DROP = 1080, 1920, 540, 700     # voir c3vp/screens.py
+tall = Image.new("RGB", (PW, PH), (11, 16, 14))
+glow = Image.new("L", (PW, PH), 0)
+ImageDraw.Draw(glow).ellipse((MIDDLE - 520, PH / 2 - 700, MIDDLE + 520, PH / 2 + 640), fill=90)
+glow = glow.filter(ImageFilter.GaussianBlur(180))
+tall.paste(Image.new("RGB", (PW, PH), (14, 94, 69)), (0, 0), glow)
+tall.paste(logo, (MIDDLE - logo.width // 2, 140 + (430 - logo.height) // 2), logo)
+d = ImageDraw.Draw(tall)
+centered("Crystal Trois", "georgia.ttf", 68, 615, PAPER, MIDDLE)
+centered("TRADESHOW VIDEO PLAYER", "georgia.ttf", 30, 715, (78, 196, 150), MIDDLE)
+tall.save(IMG / "idle-screen-setup-portrait.png", optimize=True)
+x0, y0 = MIDDLE - side // 2, 230 + DROP
+d.rounded_rectangle((x0 - 6, y0 - 6, x0 + side + 5, y0 + side + 5), radius=24, fill=PAPER)
+for j, row in enumerate(rows):
+    for i, dark_module in enumerate(row):
+        if dark_module:
+            d.rectangle((x0 + i * step, y0 + j * step, x0 + (i + 1) * step - 1, y0 + (j + 1) * step - 1), fill=INK)
+centered(SITE, "georgia.ttf", 36, y0 + side + 34, (170, 182, 175), MIDDLE)
+tall.save(IMG / "idle-screen-portrait.png", optimize=True)
+print("écrit :", IMG / "idle-screen-portrait.png")

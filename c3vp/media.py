@@ -10,6 +10,7 @@ import subprocess
 from pathlib import Path
 
 from .config import DATA_DIR, IMAGE_EXT, MEDIA_ROOT, VIDEO_EXT
+from .orientation import logical_size, physical_rect, rotate
 
 log = logging.getLogger("c3vp.media")
 
@@ -213,27 +214,30 @@ def thumbnail(rel: str, root: Path = MEDIA_ROOT) -> Path | None:
 
 
 def render_overlay(rel: str, width: int, height: int, out_dir: Path,
-                   root: Path = MEDIA_ROOT) -> Path | None:
+                   root: Path = MEDIA_ROOT, turn: int = 0) -> Path | None:
     """Prépare une image plein écran au format BGRA brut pour la commande
-    mpv overlay-add (affichage instantané par-dessus la vidéo)."""
+    mpv overlay-add (affichage instantané par-dessus la vidéo). width et
+    height sont ceux de la sortie vidéo ; turn pivote pour le portrait."""
     full = resolve(rel, root)
     if not full or not full.is_file():
         return None
     out_dir.mkdir(parents=True, exist_ok=True)
     st = full.stat()
-    h = hashlib.sha1(f"{full}|{st.st_size}|{int(st.st_mtime)}|{width}x{height}".encode()).hexdigest()[:20]
-    out = out_dir / f"{h}.bgra"
+    key = f"{full}|{st.st_size}|{int(st.st_mtime)}|{width}x{height}" + (f"|{turn}" if turn else "")
+    out = out_dir / f"{hashlib.sha1(key.encode()).hexdigest()[:20]}.bgra"
     if out.exists():
         return out
     from PIL import Image, ImageOps
+    lw, lh = logical_size(width, height, turn)
     with Image.open(full) as im:
         im = ImageOps.exif_transpose(im).convert("RGB")
-        ratio = min(width / im.width, height / im.height)
+        ratio = min(lw / im.width, lh / im.height)
         if abs(ratio - 1) > 0.001:
             im = im.resize((max(1, round(im.width * ratio)), max(1, round(im.height * ratio))),
                            Image.LANCZOS)
-        canvas = Image.new("RGB", (width, height), (0, 0, 0))
-        canvas.paste(im, ((width - im.width) // 2, (height - im.height) // 2))
+        canvas = Image.new("RGB", (lw, lh), (0, 0, 0))
+        canvas.paste(im, ((lw - im.width) // 2, (lh - im.height) // 2))
+        canvas = rotate(canvas, turn)
         r, g, b = canvas.split()
         alpha = Image.new("L", canvas.size, 255)
         bgra = Image.merge("RGBA", (b, g, r, alpha))  # octets dans l'ordre B,G,R,A
@@ -250,7 +254,7 @@ def _corner_text(text: str, width: int, height: int):
     """Police, taille et position d'un texte discret en bas à droite."""
     from PIL import ImageFont
     try:
-        font = ImageFont.load_default(size=max(12, height // 54))
+        font = ImageFont.load_default(size=max(12, min(width, height) // 54))
     except TypeError:                    # Pillow ancien : petite police fixe
         font = ImageFont.load_default()
     _, _, right, bottom = font.getbbox(text)
@@ -260,62 +264,212 @@ def _corner_text(text: str, width: int, height: int):
     return font, (x, y, w, h)
 
 
-def countdown_patch(seconds: int, width: int, height: int, out_dir: Path):
+def _place(rgba, x: int, y: int, width: int, height: int, turn: int, out: Path):
+    """Écrit une vignette BGRA pivotée ; rend (fichier, x, y, l, h) sur la sortie."""
+    px, py, pw, ph = physical_rect(x, y, rgba.width, rgba.height,
+                                   *logical_size(width, height, turn), turn)
+    if not out.exists():
+        out.parent.mkdir(parents=True, exist_ok=True)
+        tmp = out.with_suffix(".tmp")
+        tmp.write_bytes(rotate(rgba, turn).tobytes())
+        os.replace(tmp, out)
+    return out, px, py, pw, ph
+
+
+def countdown_patch(seconds: int, width: int, height: int, out_dir: Path, turn: int = 0):
     """Vignette « 15 s » à poser en bas à gauche : (fichier BGRA, x, y, l, h).
     Une image plutôt qu'un texte de mpv : aucune police système requise."""
     from PIL import Image, ImageDraw, ImageFont
+    lw, lh = logical_size(width, height, turn)
     try:
-        font = ImageFont.load_default(size=max(16, height // 22))
+        font = ImageFont.load_default(size=max(16, min(width, height) // 22))
     except TypeError:                    # Pillow ancien : petite police fixe
         font = ImageFont.load_default()
     box = font.getbbox("00 s")           # largeur fixe : le chiffre ne danse pas
     w, h = box[2] + 4, box[3] + 4
-    out = out_dir / f"{seconds}-{width}x{height}.bgra"
-    if not out.exists():
-        out_dir.mkdir(parents=True, exist_ok=True)
-        mask = Image.new("L", (w, h), 0)
-        ImageDraw.Draw(mask).text((0, 0), f"{seconds} s", font=font, fill=255)
-        # Couleur multipliée par l'opacité (attendu par overlay-add), ordre B,G,R,A
-        channels = [mask.point(lambda a, c=c: a * c // 255) for c in (175, 182, 170)]
-        tmp = out.with_suffix(".tmp")
-        tmp.write_bytes(Image.merge("RGBA", (*channels, mask)).tobytes())
-        os.replace(tmp, out)
-    return out, width // 30, max(0, height - h - height // 30), w, h
+    mask = Image.new("L", (w, h), 0)
+    ImageDraw.Draw(mask).text((0, 0), f"{seconds} s", font=font, fill=255)
+    # Couleur multipliée par l'opacité (attendu par overlay-add), ordre B,G,R,A
+    channels = [mask.point(lambda a, c=c: a * c // 255) for c in (175, 182, 170)]
+    name = f"{seconds}-{width}x{height}" + (f"-{turn}" if turn else "")
+    return _place(Image.merge("RGBA", (*channels, mask)), lw // 30, max(0, lh - h - lh // 30),
+                  width, height, turn, out_dir / f"{name}.bgra")
 
 
-def banner_patch(lines: tuple[str, ...], width: int, height: int, out_dir: Path):
+def banner_patch(lines: tuple[str, ...], width: int, height: int, out_dir: Path, turn: int = 0):
     """Bandeau d'information posé en bas de l'écran : (fichier BGRA, x, y, l, h)."""
     from PIL import Image, ImageDraw, ImageFont
-    size = max(16, height // 30)
+    lw, lh = logical_size(width, height, turn)
+    size = max(16, min(width, height) // 30)
     try:
         font = ImageFont.load_default(size=size)
     except TypeError:
         font = ImageFont.load_default()
-    w = width                # bande sur toute la largeur
+    w = lw                   # bande sur toute la largeur
     h = int(size * 1.5) * len(lines) + size
-    key = hashlib.sha1(f"{lines}|{width}x{height}".encode()).hexdigest()[:16]
-    out = out_dir / f"banner-{key}.bgra"
-    if not out.exists():
-        out_dir.mkdir(parents=True, exist_ok=True)
-        im = Image.new("RGB", (w, h), (11, 16, 14))
-        draw = ImageDraw.Draw(im)
-        draw.line((0, 1, w, 1), fill=(23, 176, 118), width=3)
-        draw.line((0, h - 2, w, h - 2), fill=(23, 176, 118), width=3)
-        for i, text in enumerate(lines):
-            draw.text(((w - font.getlength(text)) / 2, size // 2 + i * int(size * 1.5)), text,
-                      font=font, fill=(236, 239, 234))
-        r, g, b = im.split()
-        tmp = out.with_suffix(".tmp")      # opaque, octets dans l'ordre B,G,R,A
-        tmp.write_bytes(Image.merge("RGBA", (b, g, r, Image.new("L", im.size, 255))).tobytes())
-        os.replace(tmp, out)
-    return out, 0, height - h - height // 40, w, h
+    key = hashlib.sha1(f"{lines}|{width}x{height}|{turn}".encode()).hexdigest()[:16]
+    im = Image.new("RGB", (w, h), (11, 16, 14))
+    draw = ImageDraw.Draw(im)
+    draw.line((0, 1, w, 1), fill=(23, 176, 118), width=3)
+    draw.line((0, h - 2, w, h - 2), fill=(23, 176, 118), width=3)
+    for i, text in enumerate(lines):
+        draw.text(((w - font.getlength(text)) / 2, size // 2 + i * int(size * 1.5)), text,
+                  font=font, fill=(236, 239, 234))
+    r, g, b = im.split()               # opaque, octets dans l'ordre B,G,R,A
+    return _place(Image.merge("RGBA", (b, g, r, Image.new("L", im.size, 255))),
+                  0, lh - h - lh // 40, width, height, turn, out_dir / f"banner-{key}.bgra")
 
 
-def stamp_overlay(src: Path, width: int, height: int, text: str, out_dir: Path) -> Path:
+PROGRESS_ROWS = 5
+PAPER, MIST, GREEN = (236, 239, 234), (170, 182, 175), (23, 176, 118)
+AMBER, RED, TRACK, INK = (226, 164, 55), (222, 86, 72), (44, 62, 54), (11, 16, 14)
+TEMP_SCALE = (30, 90)           # degrés affichés sur la jauge
+TEMP_WARM, TEMP_HOT = 70, 80    # à 80 degrés le Pi se bride fortement
+REASONS = {"space": "Not enough space on the SD card", "stalled": "Conversion stopped progressing",
+           "incomplete": "The rotated copy is incomplete", "unreadable": "The file cannot be read",
+           "failed": "Conversion failed"}
+
+
+class _Panel:
+    """Panneau de la TV, dessiné pour un écran de 1080 de large."""
+
+    def __init__(self, width: int, height: int, turn: int):
+        self.width, self.height, self.turn = width, height, turn
+        self.lw, self.lh = logical_size(width, height, turn)
+        self.unit = min(self.lw, self.lh) / 1080
+
+    def px(self, value) -> int:
+        return max(1, round(value * self.unit))
+
+    def font(self, size):
+        from PIL import ImageFont
+        try:
+            return ImageFont.load_default(size=self.px(size))
+        except TypeError:
+            return ImageFont.load_default()
+
+    @staticmethod
+    def fit(text, face, room):
+        if face.getlength(text) <= room:
+            return text
+        while text and face.getlength(text + "...") > room:
+            text = text[:-1]
+        return text + "..."
+
+    def new(self, height: int):
+        from PIL import Image, ImageDraw
+        im = Image.new("RGB", (self.px(960), self.px(height)), INK)
+        return im, ImageDraw.Draw(im)
+
+    def place(self, im, out: Path):
+        from PIL import Image
+        r, g, b = im.split()                        # opaque, octets dans l'ordre B,G,R,A
+        return _place(Image.merge("RGBA", (b, g, r, Image.new("L", im.size, 255))),
+                      (self.lw - im.width) // 2, min(round(self.lh * 0.415), self.lh - im.height),
+                      self.width, self.height, self.turn, out)
+
+
+def temperature_colour(temp: int):
+    return RED if temp >= TEMP_HOT else AMBER if temp >= TEMP_WARM else GREEN
+
+
+def _single(out_dir: Path, prefix: str, key: str) -> Path:
+    """Un seul panneau de chaque sorte gardé en mémoire vive."""
+    out = out_dir / f"{prefix}-{hashlib.sha1(key.encode()).hexdigest()[:16]}.bgra"
+    for old in out_dir.glob(f"{prefix}-*.bgra"):
+        if old != out:
+            old.unlink(missing_ok=True)
+    return out
+
+
+def report_patch(entries: list[dict], width: int, height: int, out_dir: Path, turn: int = 0):
+    """Rapport d'erreurs : (fichier BGRA, x, y, l, h)."""
+    panel = _Panel(width, height, turn)
+    px, shown = panel.px, entries[-4:]
+    out = _single(out_dir, "report", f"{shown}|{len(entries)}|{width}x{height}|{turn}")
+    im, draw = panel.new(170 + 100 * len(shown))
+    draw.rectangle((0, 0, im.width - 1, im.height - 1), outline=RED, width=px(5))
+    left, inner = px(40), im.width - px(80)
+    title, text, small = panel.font(40), panel.font(28), panel.font(26)
+    draw.text((left, px(28)), "Video preparation problem", font=title, fill=RED)
+    y = px(104)
+    for entry in shown:
+        draw.text((left, y), panel.fit(entry["path"].rsplit("/", 1)[-1], text, inner), font=text, fill=PAPER)
+        draw.text((left, y + px(42)), REASONS.get(entry["reason"], REASONS["failed"]), font=small, fill=MIST)
+        y += px(100)
+    draw.text((left, y + px(6)), "Details on the setup page.", font=small, fill=MIST)
+    return panel.place(im, out)
+
+
+def progress_patch(state: dict, width: int, height: int, out_dir: Path, turn: int = 0,
+                   health: dict | None = None):
+    """Panneau de préparation des vidéos : barre globale, une ligne par vidéo,
+    puis charge du processeur et température. Rend (fichier BGRA, x, y, l, h)."""
+    panel = _Panel(width, height, turn)
+    px = panel.px
+    items = state["items"]
+    # Les vidéos les plus utiles à voir : à partir de celle en cours
+    current = next((n for n, i in enumerate(items) if i["state"] == "active"), 0)
+    first = max(0, min(current - 1, len(items) - PROGRESS_ROWS))
+    shown = items[first:first + PROGRESS_ROWS]
+    cpu, temp = (health or {}).get("cpu"), (health or {}).get("temp")
+    gauges = [g for g in (("cpu", cpu), ("temp", temp)) if g[1] is not None]
+    more = len(items) - len(shown)
+    out = _single(out_dir, "progress",
+                  f"{shown}|{state['total']}|{len(items)}|{gauges}|{width}x{height}|{turn}")
+    im, draw = panel.new(190 + 82 * len(shown) + (44 if more else 0) + (62 * len(gauges) + 14 if gauges else 0))
+    w = im.width
+
+    def bar(x, y, length, thick, percent, colour=GREEN):
+        draw.rectangle((x, y, x + length, y + thick), fill=TRACK)
+        if percent:
+            draw.rectangle((x, y, x + length * percent // 100, y + thick), fill=colour)
+
+    left, inner = px(40), w - px(80)
+    title, big, small = panel.font(40), panel.font(46), panel.font(28)
+    draw.text((left, px(24)), "Preparing videos for portrait", font=title, fill=PAPER)
+    total = f"{state['total']}%"
+    draw.text((w - left - big.getlength(total), px(84)), total, font=big, fill=PAPER)
+    bar(left, px(100), inner - px(150), px(24), state["total"])
+    y = px(170)
+    for item in shown:
+        status = {"done": "Ready", "waiting": "Waiting", "failed": "Failed",
+                  "active": f"{item['percent']}%"}[item["state"]]
+        name = panel.fit(item["path"].rsplit("/", 1)[-1], small, inner - px(150))
+        colour = MIST if item["state"] == "waiting" else RED if item["state"] == "failed" else PAPER
+        draw.text((left, y), name, font=small, fill=colour)
+        draw.text((w - left - small.getlength(status), y), status, font=small, fill=colour)
+        bar(left, y + px(44), inner, px(10), 0 if item["state"] == "failed" else item["percent"])
+        y += px(82)
+    if more:
+        draw.text((left, y), f"{more} more video(s)", font=small, fill=MIST)
+        y += px(44)
+    y += px(14)
+    for kind, value in gauges:
+        label, shown_value = ("Processor", f"{value}%") if kind == "cpu" else ("Temperature", f"{value} C")
+        draw.text((left, y), label, font=small, fill=MIST)
+        draw.text((w - left - small.getlength(shown_value), y), shown_value, font=small, fill=PAPER)
+        x, length = left + px(220), inner - px(360)
+        if kind == "cpu":
+            bar(x, y + px(8), length, px(18), value)
+        else:                                       # échelle graduée vert, orange, rouge
+            low, high = TEMP_SCALE
+            at = lambda t: x + length * (min(high, max(low, t)) - low) // (high - low)
+            for start, end, colour in ((low, TEMP_WARM, GREEN), (TEMP_WARM, TEMP_HOT, AMBER),
+                                       (TEMP_HOT, high, RED)):
+                draw.rectangle((at(start), y + px(14), at(end), y + px(20)), fill=colour)
+            draw.rectangle((at(value) - px(5), y + px(3), at(value) + px(5), y + px(31)),
+                           fill=temperature_colour(value), outline=PAPER)
+        y += px(62)
+    return panel.place(im, out)
+
+
+def stamp_overlay(src: Path, width: int, height: int, text: str, out_dir: Path,
+                  turn: int = 0) -> Path:
     """Copie d'une image préparée avec un texte discret (adresse IP) en bas à
     droite. Seules les lignes du texte sont réécrites. La copie va en mémoire
     vive (out_dir) : la carte SD n'est pas sollicitée à chaque appui."""
-    key = hashlib.sha1(f"{src.name}|{text}".encode()).hexdigest()[:20]
+    key = hashlib.sha1(f"{src.name}|{text}|{turn}".encode()).hexdigest()[:20]
     out = out_dir / f"{key}.bgra"
     if out.exists():
         return out
@@ -323,7 +477,9 @@ def stamp_overlay(src: Path, width: int, height: int, text: str, out_dir: Path) 
     out_dir.mkdir(parents=True, exist_ok=True)
     for old in out_dir.glob("*.bgra"):   # une seule copie gardée
         old.unlink(missing_ok=True)
-    font, (x, y, w, h) = _corner_text(text, width, height)
+    lw, lh = logical_size(width, height, turn)
+    font, (lx, ly, lw_, lh_) = _corner_text(text, lw, lh)
+    x, y, w, h = physical_rect(lx, ly, lw_, lh_, lw, lh, turn)
     tmp = out.with_suffix(".tmp")
     shutil.copyfile(src, tmp)
     with open(tmp, "r+b") as f:
@@ -332,9 +488,10 @@ def stamp_overlay(src: Path, width: int, height: int, text: str, out_dir: Path) 
             f.seek(((y + i) * width + x) * 4)
             rows.append(f.read(w * 4))
         patch = Image.frombytes("RGBA", (w, h), b"".join(rows))
+        patch = rotate(patch, (360 - turn) % 360)   # remis à l'endroit pour écrire
         # Un gris a les mêmes valeurs en BGRA et en RGBA
         ImageDraw.Draw(patch).text((0, 0), text, font=font, fill=(STAMP_GREY,) * 3 + (255,))
-        data = patch.tobytes()
+        data = rotate(patch, turn).tobytes()
         for i in range(h):
             f.seek(((y + i) * width + x) * 4)
             f.write(data[i * w * 4:(i + 1) * w * 4])

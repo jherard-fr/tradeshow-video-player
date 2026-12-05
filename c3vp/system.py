@@ -4,6 +4,7 @@ sous Windows (dev) ces fonctions renvoient des données de démonstration."""
 from __future__ import annotations
 
 import asyncio
+from pathlib import Path
 import logging
 import re
 import shutil
@@ -184,3 +185,33 @@ async def audio_devices() -> list[dict]:
         if m and m.group(1) != "auto":
             devs.append({"id": m.group(1), "label": m.group(2)})
     return devs
+
+
+THERMAL = Path("/sys/class/thermal/thermal_zone0/temp")
+CPU_STAT = Path("/proc/stat")
+
+
+class Health:
+    """Charge du processeur (depuis la mesure précédente) et température."""
+
+    def __init__(self, stat: Path = CPU_STAT, thermal: Path = THERMAL):
+        self.stat, self.thermal = stat, thermal
+        self._last: tuple[int, int] | None = None
+
+    def sample(self) -> dict:
+        cpu = temp = None
+        try:
+            with open(self.stat, encoding="ascii") as f:
+                values = [int(v) for v in f.readline().split()[1:9]]
+            total, idle = sum(values), values[3] + values[4]
+            if self._last and total > self._last[0]:
+                busy = 1 - (idle - self._last[1]) / (total - self._last[0])
+                cpu = max(0, min(100, round(busy * 100)))
+            self._last = (total, idle)
+        except (OSError, ValueError, IndexError):
+            pass
+        try:
+            temp = round(int(self.thermal.read_text()) / 1000)
+        except (OSError, ValueError):
+            pass
+        return {"cpu": cpu, "temp": temp}
