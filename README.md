@@ -17,7 +17,7 @@ Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player
 - A **stand-alone video** starts at power-up and loops forever, with a fade to black between repeats.
 - Each **remote button** can launch a video. When it ends, the last frame is held briefly, then the player fades back to the stand-alone loop.
 - A button can show a **picture from the USB key while it is held**.
-- **Saved setups**: store the stand-alone video, the button assignments, the playback settings and the screen orientation under a name of your choice, and recall them from a list (one per trade show, for example). If the direction changes, the TV shows the test screen to confirm; videos already prepared for portrait are reused without a new conversion. Hardware settings stay as they are.
+- **[Saved setups](#saved-setups)**: the stand-alone video, the buttons, the playback settings and the screen orientation, kept under a name of your choice and recalled with one tap (one setup per trade show, for example).
 - **Sound from the remote**: volume up, volume down and mute, without opening the interface. Pause and back to loop too.
 - Adjustable fade duration and end hold; mute globally or per video.
 - Web administration (English and French), from a phone over the player's own **Wi-Fi hotspot** (scan the QR code shown on the TV, or browse to http://10.42.0.1), or from **any device on your local network** when the player is plugged in with an **Ethernet cable**.
@@ -31,18 +31,19 @@ Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player
 2. [Automatic connection detection](#automatic-connection-detection)
 3. [Portrait screens](#portrait-screens)
 4. [Printable button sheet](#printable-button-sheet)
-5. [Hardware](#hardware)
-6. [Compatible Raspberry Pi models](#compatible-raspberry-pi-models)
-7. [Remote control](#remote-control)
-8. [Installation](#installation)
-9. [User guide](#user-guide)
-10. [Video and picture formats](#video-and-picture-formats)
-11. [Updates](#updates)
-12. [Security](#security)
-13. [Troubleshooting](#troubleshooting)
-14. [How it works](#how-it-works)
-15. [Development](#development)
-16. [Licence](#licence)
+5. [Saved setups](#saved-setups)
+6. [Hardware](#hardware)
+7. [Compatible Raspberry Pi models](#compatible-raspberry-pi-models)
+8. [Remote control](#remote-control)
+9. [Installation](#installation)
+10. [User guide](#user-guide)
+11. [Video and picture formats](#video-and-picture-formats)
+12. [Updates](#updates)
+13. [Security](#security)
+14. [Troubleshooting](#troubleshooting)
+15. [How it works](#how-it-works)
+16. [Development](#development)
+17. [Licence](#licence)
 
 ## Simplified installation
 
@@ -131,6 +132,35 @@ No computer or Internet access is needed: the Pi serves the page, and the phone,
 3. Pick a printer, or *Save as PDF* (on iPhone, share from the print preview).
 
 If the button does nothing in the small window that opens when joining the player Wi-Fi, open **http://10.42.0.1** in your usual browser. The single A4 page layout was checked with eight buttons in desktop Chrome; printing from a phone still needs confirming. Print the sheet again after changing assignments.
+
+## Saved setups
+
+The same player often serves several events: one trade show with its loop and six buttons, another with different videos and a screen standing in portrait. Instead of assigning everything again each time, the current setup is saved under a name and recalled with one tap: **Buttons tab > Saved setups**.
+
+### What a setup contains
+
+| Included | Not included |
+|---|---|
+| The **stand-alone video** and its mute | Hardware settings (video decoding, audio output, TV display mode, fade method) |
+| Every **button assignment**: video or picture, label, mute, pause and back | The player's Wi-Fi, the password, paired remotes |
+| **Playback settings**: fade, end hold, volume, global mute, restart on the same button, picture mode and pause | The files themselves, which stay on the USB key |
+| **Screen orientation** (landscape or portrait, and its direction) | |
+
+Setups are kept on the player's SD card, not on the key: they survive a key change and an update. Up to 30 setups, with names of up to 60 characters.
+
+### Saving, recalling, deleting
+
+1. Set the player up as usual (stand-alone video, buttons, settings).
+2. Type a name, for example *Lyon trade show*, then **Save the current setup**. A name already in use replaces the old setup, after confirmation.
+3. To go back to a setup: **Recall** in the list. The player asks for confirmation, warns if the current setup is not saved anywhere, then restarts on the setup's stand-alone video.
+
+The setup identical to the current one is marked **Current**. As soon as a button or a setting changes, the mark disappears: save again to keep the change.
+
+### Missing files and portrait screens
+
+- A setup refers to files by their path on the key. If some are missing from the key plugged in, the recall still happens: the interface says how many files are missing, and the buttons concerned are flagged as usual. Keeping each event in its own folder on the key lets one key hold every show.
+- If the setup changes the screen direction, the TV first shows the **test screen** to confirm, as from the settings. Portrait copies already made are kept on the key (`.c3vp-portrait` folder) and **reused without a new preparation**. Only videos never prepared in that direction, or replaced since, are converted. The player only deletes old copies when it runs out of room for new ones.
+- While a portrait preparation runs, or while the test screen awaits confirmation, a setup cannot be recalled, as with the other settings: wait for the end, or go back to landscape.
 
 ## Hardware
 

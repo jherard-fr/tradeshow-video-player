@@ -13,7 +13,7 @@ Une réalisation de [Crystal Trois](https://crystal-trois.com) - [video-player.c
 - Une **vidéo stand alone** démarre à l'allumage et tourne en boucle à l'infini, avec un fondu au noir entre deux répétitions.
 - Chaque **bouton de la télécommande** peut lancer une vidéo. À la fin, courte pause sur la dernière image, puis fondu et retour à la boucle.
 - Un bouton peut afficher une **image de la clé USB tant qu'il est enfoncé**.
-- **Configurations enregistrées** : la vidéo stand alone, les affectations des boutons, les réglages de lecture et l'orientation de l'écran, sous le nom de votre choix, à rappeler depuis une liste (une par salon, par exemple). Si le sens change, la TV affiche la mire à confirmer ; les vidéos déjà préparées en portrait sont reprises sans nouvelle conversion. Les réglages matériels ne changent pas.
+- **[Configurations enregistrées](#configurations-enregistrées)** : la vidéo stand alone, les boutons, les réglages de lecture et l'orientation de l'écran, gardés sous le nom de votre choix et rappelés d'un appui (une configuration par salon, par exemple).
 - **Son réglable à la télécommande** : volume plus, volume moins et son coupé, sans passer par l'interface. Pause et retour à la boucle aussi.
 - Durée du fondu et pause de fin réglables ; son coupé global ou par vidéo.
 - **[Écran en portrait](#écran-en-portrait)** : les vidéos et les images se copient telles quelles, le lecteur les pivote lui-même.
@@ -31,16 +31,17 @@ Une réalisation de [Crystal Trois](https://crystal-trois.com) - [video-player.c
 2. [Détection automatique de la connexion](#détection-automatique-de-la-connexion)
 3. [Écran en portrait](#écran-en-portrait)
 4. [Fiche des boutons à imprimer](#fiche-des-boutons-à-imprimer)
-5. [Matériel](#matériel)
-6. [Modèles de Raspberry Pi compatibles](#modèles-de-raspberry-pi-compatibles)
-7. [Télécommande](#télécommande)
-8. [Installation](#installation)
-9. [Notice d'utilisation](#notice-dutilisation)
-10. [Formats de vidéos et d'images](#formats-de-vidéos-et-dimages)
-11. [Mises à jour](#mises-à-jour)
-12. [Sécurité](#sécurité)
-13. [Dépannage](#dépannage)
-14. [Développement et licence](#développement-et-licence)
+5. [Configurations enregistrées](#configurations-enregistrées)
+6. [Matériel](#matériel)
+7. [Modèles de Raspberry Pi compatibles](#modèles-de-raspberry-pi-compatibles)
+8. [Télécommande](#télécommande)
+9. [Installation](#installation)
+10. [Notice d'utilisation](#notice-dutilisation)
+11. [Formats de vidéos et d'images](#formats-de-vidéos-et-dimages)
+12. [Mises à jour](#mises-à-jour)
+13. [Sécurité](#sécurité)
+14. [Dépannage](#dépannage)
+15. [Développement et licence](#développement-et-licence)
 
 ## Installation simplifiée
 
@@ -129,6 +130,35 @@ Aucun PC ni accès à Internet n'est nécessaire : le Pi sert la page, et le té
 3. Choisir une imprimante, ou *Enregistrer au format PDF* (sur iPhone, partager depuis l'aperçu d'impression).
 
 Si le bouton reste sans effet dans la petite fenêtre qui s'ouvre à la connexion au Wi-Fi du lecteur, ouvrir **http://10.42.0.1** dans le navigateur habituel. La mise en page sur une feuille A4 a été vérifiée avec huit boutons sous Chrome sur ordinateur ; l'impression depuis un téléphone reste à confirmer. Penser à réimprimer la fiche après un changement d'affectation.
+
+## Configurations enregistrées
+
+Un même lecteur sert souvent à plusieurs événements : un salon avec sa boucle et ses six boutons, un autre avec d'autres vidéos et un écran posé en portrait. Plutôt que de tout réaffecter à chaque fois, le réglage du moment s'enregistre sous un nom, puis se rappelle d'un appui : onglet **Boutons > Configurations enregistrées**.
+
+### Ce qu'une configuration contient
+
+| Repris | Non repris |
+|---|---|
+| La **vidéo stand alone** et son son coupé | Les réglages matériels (décodage vidéo, sortie audio, mode d'affichage de la TV, méthode de fondu) |
+| Toutes les **affectations des boutons** : vidéo ou image, nom affiché, son coupé, pause et retour | Le Wi-Fi du lecteur, le mot de passe, les télécommandes appairées |
+| Les **réglages de lecture** : fondu, pause de fin, volume, son coupé global, relance par le même bouton, mode et pause des images | Les fichiers eux-mêmes, qui restent sur la clé USB |
+| L'**orientation de l'écran** (paysage ou portrait, et son sens) | |
+
+Les configurations sont gardées sur la carte SD du lecteur, pas sur la clé : elles survivent à un changement de clé et à une mise à jour. Jusqu'à 30 configurations, de 60 caractères de nom au plus.
+
+### Enregistrer, rappeler, supprimer
+
+1. Régler le lecteur comme d'habitude (stand alone, boutons, réglages).
+2. Saisir un nom, par exemple *Salon de Lyon*, puis **Enregistrer le réglage en cours**. Un nom déjà utilisé remplace l'ancienne configuration, après confirmation.
+3. Pour revenir à une configuration : **Rappeler** dans la liste. Le lecteur demande confirmation, et prévient si le réglage en cours n'est enregistré nulle part, puis repart sur la vidéo stand alone de la configuration.
+
+La configuration identique au réglage du moment porte la mention **En cours**. Dès qu'on modifie un bouton ou un réglage, la mention disparaît : penser à enregistrer de nouveau pour garder la modification.
+
+### Fichiers absents et écran en portrait
+
+- Une configuration désigne les fichiers par leur chemin sur la clé. Si certains manquent sur la clé branchée, le rappel se fait quand même : l'interface indique combien de fichiers sont absents, et les boutons concernés sont signalés comme d'habitude. Ranger chaque événement dans son propre dossier de la clé permet de garder tous les salons sur une seule clé.
+- Si la configuration change le sens de l'écran, la TV affiche d'abord la **mire** à confirmer, comme depuis les réglages. Les copies portrait déjà fabriquées sont gardées sur la clé (dossier `.c3vp-portrait`) et **reprises sans nouvelle préparation**. Seules les vidéos jamais préparées dans ce sens, ou remplacées depuis, sont converties. Le lecteur n'efface d'anciennes copies que lorsque la place manque pour en fabriquer de nouvelles.
+- Pendant une préparation portrait ou tant que la mire attend sa confirmation, on ne peut pas rappeler de configuration, comme pour les autres réglages : attendre la fin, ou revenir en paysage.
 
 ## Matériel
 
