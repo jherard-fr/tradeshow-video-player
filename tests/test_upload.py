@@ -162,6 +162,12 @@ class UploadApiTest(unittest.IsolatedAsyncioTestCase):
         patcher = mock.patch("c3vp.web.system.storage", return_value=roomy)
         patcher.start()
         self.addCleanup(patcher.stop)
+        # Place libre simulée : l'autotest du Pi tourne dans /tmp, un disque en
+        # mémoire plus petit que la réserve laissée sur la carte
+        roomy = {"total": 64_000_000_000, "used": 4_000_000_000, "free": 60_000_000_000}
+        patcher = mock.patch("c3vp.web.system.storage", return_value=roomy)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.store = Store(td / "state.json")
         self.engine = Engine(self.store, FakePlayer(), td / "absente")
         self.engine.usb = False
