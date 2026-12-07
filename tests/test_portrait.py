@@ -235,7 +235,7 @@ class FakeRotator(rotator.Rotator):
     broken = False
     started: list
 
-    async def _convert(self, src, dst, turn):
+    async def _convert(self, src, dst, turn, on_key=True):
         self.started.append(src.name)
         self.sources.add(str(src))
         await self.gate.wait()

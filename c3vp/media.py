@@ -1,4 +1,5 @@
-"""Lecture du contenu de la clé USB, analyse des codecs, vignettes."""
+"""Lecture du contenu de la clé USB et des fichiers envoyés sur la carte SD,
+analyse des codecs, vignettes."""
 from __future__ import annotations
 
 import hashlib
@@ -54,10 +55,24 @@ def usb_label(root: Path = MEDIA_ROOT) -> str | None:
     return None
 
 
-def resolve(rel: str, root: Path = MEDIA_ROOT) -> Path | None:
-    """Chemin absolu sûr d'un fichier de la clé (refuse toute sortie du dossier)."""
+SD_PREFIX = "sd:"     # fichiers envoyés sur la carte SD (« : » est interdit sur une clé)
+
+
+def is_sd(rel: str | None) -> bool:
+    return bool(rel) and rel.startswith(SD_PREFIX)
+
+
+def resolve(rel: str, root: Path = MEDIA_ROOT, sd_root: Path | None = None) -> Path | None:
+    """Chemin absolu sûr d'un fichier (refuse toute sortie du dossier).
+    Préfixe sd: : dossier des fichiers envoyés sur la carte ; sinon la clé."""
     if not rel:
         return None
+    if is_sd(rel):
+        if sd_root is None:
+            return None
+        root, rel = sd_root, rel[len(SD_PREFIX):]
+        if not rel:
+            return None
     base = root.resolve()
     p = (base / rel).resolve()
     if base != p and base not in p.parents:
@@ -65,11 +80,7 @@ def resolve(rel: str, root: Path = MEDIA_ROOT) -> Path | None:
     return p
 
 
-def scan(root: Path = MEDIA_ROOT) -> dict:
-    """Liste vidéos et images de la clé (chemins relatifs)."""
-    videos, images = [], []
-    if not usb_mounted(root):
-        return {"videos": videos, "images": images}
+def _walk(root: Path, prefix: str, videos: list, images: list):
     for dirpath, dirnames, filenames in os.walk(root):
         dirnames[:] = sorted(d for d in dirnames if d not in JUNK_DIRS and not d.startswith("."))
         for name in sorted(filenames, key=str.lower):
@@ -77,15 +88,27 @@ def scan(root: Path = MEDIA_ROOT) -> dict:
                 continue
             ext = os.path.splitext(name)[1].lower()
             full = Path(dirpath) / name
-            rel = full.relative_to(root).as_posix()
+            rel = prefix + full.relative_to(root).as_posix()
             try:
                 size = full.stat().st_size
             except OSError:
                 continue
+            item = {"path": rel, "name": name, "size": size,
+                    "source": "sd" if prefix else "usb"}
             if ext in VIDEO_EXT:
-                videos.append({"path": rel, "name": name, "size": size})
+                videos.append(item)
             elif ext in IMAGE_EXT:
-                images.append({"path": rel, "name": name, "size": size})
+                images.append(item)
+
+
+def scan(root: Path = MEDIA_ROOT, sd_root: Path | None = None) -> dict:
+    """Liste vidéos et images de la carte SD puis de la clé (chemins relatifs,
+    préfixés sd: pour la carte)."""
+    videos, images = [], []
+    if sd_root is not None and sd_root.is_dir():
+        _walk(sd_root, SD_PREFIX, videos, images)
+    if usb_mounted(root):
+        _walk(root, "", videos, images)
     return {"videos": videos, "images": images}
 
 
@@ -104,8 +127,8 @@ class Prober:
         st = full.stat()
         return f"{full}|{st.st_size}|{int(st.st_mtime)}"
 
-    def probe(self, rel: str, root: Path = MEDIA_ROOT) -> dict:
-        full = resolve(rel, root)
+    def probe(self, rel: str, root: Path = MEDIA_ROOT, sd_root: Path | None = None) -> dict:
+        full = resolve(rel, root, sd_root)
         if not full or not full.exists():
             return {"ok": False, "error": "absent"}
         key = self._key(full)
@@ -180,9 +203,9 @@ def _thumb_name(full: Path) -> str:
     return f"{h}.jpg"
 
 
-def thumbnail(rel: str, root: Path = MEDIA_ROOT) -> Path | None:
+def thumbnail(rel: str, root: Path = MEDIA_ROOT, sd_root: Path | None = None) -> Path | None:
     """Vignette JPEG 480 px (première image utile pour une vidéo)."""
-    full = resolve(rel, root)
+    full = resolve(rel, root, sd_root)
     if not full or not full.is_file():
         return None
     THUMB_DIR.mkdir(parents=True, exist_ok=True)
@@ -214,11 +237,12 @@ def thumbnail(rel: str, root: Path = MEDIA_ROOT) -> Path | None:
 
 
 def render_overlay(rel: str, width: int, height: int, out_dir: Path,
-                   root: Path = MEDIA_ROOT, turn: int = 0) -> Path | None:
+                   root: Path = MEDIA_ROOT, turn: int = 0,
+                   sd_root: Path | None = None) -> Path | None:
     """Prépare une image plein écran au format BGRA brut pour la commande
     mpv overlay-add (affichage instantané par-dessus la vidéo). width et
     height sont ceux de la sortie vidéo ; turn pivote pour le portrait."""
-    full = resolve(rel, root)
+    full = resolve(rel, root, sd_root)
     if not full or not full.is_file():
         return None
     out_dir.mkdir(parents=True, exist_ok=True)

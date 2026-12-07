@@ -17,6 +17,7 @@ Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player
 - A **stand-alone video** starts at power-up and loops forever, with a fade to black between repeats.
 - Each **remote button** can launch a video. When it ends, the last frame is held briefly, then the player fades back to the stand-alone loop.
 - A button can show a **picture from the USB key while it is held**.
+- **[Sending files from a phone](#sending-files-from-a-phone)**: no USB key at hand? Send videos and pictures to the player's SD card from the web interface; an interrupted transfer resumes where it stopped.
 - **[Saved setups](#saved-setups)**: the stand-alone video, the buttons, the playback settings and the screen orientation, kept under a name of your choice and recalled with one tap (one setup per trade show, for example).
 - **Sound from the remote**: volume up, volume down and mute, without opening the interface. Pause and back to loop too.
 - Adjustable fade duration and end hold; mute globally or per video.
@@ -32,18 +33,19 @@ Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player
 3. [Portrait screens](#portrait-screens)
 4. [Printable button sheet](#printable-button-sheet)
 5. [Saved setups](#saved-setups)
-6. [Hardware](#hardware)
-7. [Compatible Raspberry Pi models](#compatible-raspberry-pi-models)
-8. [Remote control](#remote-control)
-9. [Installation](#installation)
-10. [User guide](#user-guide)
-11. [Video and picture formats](#video-and-picture-formats)
-12. [Updates](#updates)
-13. [Security](#security)
-14. [Troubleshooting](#troubleshooting)
-15. [How it works](#how-it-works)
-16. [Development](#development)
-17. [Licence](#licence)
+6. [Sending files from a phone](#sending-files-from-a-phone)
+7. [Hardware](#hardware)
+8. [Compatible Raspberry Pi models](#compatible-raspberry-pi-models)
+9. [Remote control](#remote-control)
+10. [Installation](#installation)
+11. [User guide](#user-guide)
+12. [Video and picture formats](#video-and-picture-formats)
+13. [Updates](#updates)
+14. [Security](#security)
+15. [Troubleshooting](#troubleshooting)
+16. [How it works](#how-it-works)
+17. [Development](#development)
+18. [Licence](#licence)
 
 ## Simplified installation
 
@@ -143,7 +145,7 @@ The same player often serves several events: one trade show with its loop and si
 |---|---|
 | The **stand-alone video** and its mute | Hardware settings (video decoding, audio output, TV display mode, fade method) |
 | Every **button assignment**: video or picture, label, mute, pause and back | The player's Wi-Fi, the password, paired remotes |
-| **Playback settings**: fade, end hold, volume, global mute, restart on the same button, picture mode and pause | The files themselves, which stay on the USB key |
+| **Playback settings**: fade, end hold, volume, global mute, restart on the same button, picture mode and pause | The files themselves, which stay on the USB key or the SD card |
 | **Screen orientation** (landscape or portrait, and its direction) | |
 
 Setups are kept on the player's SD card, not on the key: they survive a key change and an update. Up to 30 setups, with names of up to 60 characters.
@@ -162,13 +164,26 @@ The setup identical to the current one is marked **Current**. As soon as a butto
 - If the setup changes the screen direction, the TV first shows the **test screen** to confirm, as from the settings. Portrait copies already made are kept on the key (`.c3vp-portrait` folder) and **reused without a new preparation**. Only videos never prepared in that direction, or replaced since, are converted. The player only deletes old copies when it runs out of room for new ones.
 - While a portrait preparation runs, or while the test screen awaits confirmation, a setup cannot be recalled, as with the other settings: wait for the end, or go back to landscape.
 
+## Sending files from a phone
+
+The USB key is no longer the only way in: videos and pictures can be **sent to the player's SD card** from the web interface, from a phone or a computer. **Files tab > Send files**, then pick one or more files.
+
+- Files sent this way sit next to those on the key, with an **SD card** badge. They are used exactly the same way: stand-alone video, buttons, saved setups, portrait screens. They play **without any key plugged in**.
+- The transfer goes in pieces: if the phone goes to sleep or the Wi-Fi drops, it **resumes where it stopped** as soon as the connection comes back. Keep the page open and the screen on until the end.
+- Allow roughly **3 to 5 minutes per GB** over the player's Wi-Fi, about **1 minute per GB** over an Ethernet cable (estimates, to be confirmed on hardware). The time left is shown for each file.
+- Before sending, the player checks there is room: it always keeps 1 GB free on the card for the system, updates and portrait copies. A 16 GB card or larger is recommended if you plan to keep videos on it.
+- A file with the same name is only replaced after confirmation. Accepted formats are those listed in [Video and picture formats](#video-and-picture-formats).
+- **Nothing is ever deleted automatically**: files sent earlier stay available for every saved setup.
+
+Portrait copies of videos sent to the card are kept on the card, even when a key is plugged in.
+
 ## Hardware
 
 | Item | Recommendation |
 |---|---|
 | Board | Raspberry Pi 3B+ (see below) |
 | Power supply | Official 5.1 V 2.5 A for a Pi 3B+. A weak supply causes stutter. |
-| microSD card | 8 GB minimum with the ready-to-use image, 16 GB or more recommended (portrait copies, updates), class A1 |
+| microSD card | 8 GB minimum with the ready-to-use image, 16 GB or more recommended (portrait copies, updates, files sent from a phone), class A1 |
 | USB key | FAT32, exFAT or NTFS. Mounted read-only; only portrait mode writes to it, while preparing, in a hidden folder. |
 | TV or screen | HDMI input (sound goes through HDMI) |
 | Remote | Bluetooth HID (see below) |
@@ -282,7 +297,7 @@ The script installs mpv, ffmpeg and the Python libraries from Debian packages, c
 On first boot the TV shows the logo screen; if the player is plugged in with a cable, it tells you the **IP address** to enter in your browser.
 
 1. Connect your phone to the player's Wi-Fi, then browse to **http://10.42.0.1**. The phone may warn that the network has no Internet: stay connected. On Android, turn mobile data off if the page does not load.
-2. Plug in the USB key and open the **USB key** tab: files appear with a thumbnail and a compatibility badge.
+2. Plug in the USB key, or send files from the phone, and open the **Files** tab: files appear with a thumbnail and a compatibility badge.
 3. Pick the **stand-alone video**.
 4. Pair the remote (**Settings > Bluetooth remote**).
 5. On each video or picture, **assign a button** and press the button on the remote.
@@ -305,7 +320,7 @@ On first boot the TV shows the logo screen; if the player is plugged in with a c
 | Back-to-loop button, or erase | Back to the start of the stand-alone video |
 | Picture button | Full screen picture while held; the video underneath pauses (adjustable). The player's IP address shows discreetly in the bottom right corner. |
 | Volume up, down, mute | Steps of 5 %, hold to repeat; the level is remembered, mute is temporary |
-| USB key removed | Logo screen, then playback resumes when the key returns |
+| USB key removed | Logo screen, then playback resumes when the key returns. Files sent to the SD card keep playing. |
 
 An assignment you make always takes priority over the built-in behaviour of a key. A button already assigned cannot be assigned twice: remove the existing assignment first.
 
@@ -330,7 +345,7 @@ You need it to administer the player over the wired network. It is written at th
 |---|---|
 | **Live** | What is playing, pause, back to loop, **virtual remote**, current stand-alone video (with a button to remove it) |
 | **Buttons** | Assignments: label, mute, remove; add pause and back buttons; **printable A4 sheet** (or PDF) with the thumbnail, title and button of each assignment, and a drawing of the Boxput remote; **saved setups** to store the current setup under a name and recall it |
-| **USB key** | Re-read the key (new files are highlighted), choose the stand-alone video, assign buttons |
+| **Files** | Files from the USB key and the SD card, re-read them (new files are highlighted), **send files** to the SD card, choose the stand-alone video, assign buttons |
 | **Settings** | Fade, end hold, volume, picture mode, Bluetooth, Wi-Fi, administration password, updates, advanced settings and diagnostics, restart and shutdown. At the top of the page: processor load, temperature and USB key and SD card usage. |
 | **About** | About the project |
 
@@ -406,6 +421,7 @@ A fork updates from its own repository by changing `REPO` in `c3vp/updater.py`.
 - Anyone who can take the card out can therefore reset the access: keep the player out of reach.
 - Updates install code that runs with administrator rights. Only follow a repository you trust. **Installing from the USB key runs the archive with those rights without checking where it comes from**: only install an archive you downloaded yourself, never one found on someone else's key.
 - The player runs as an unprivileged user; the USB key is mounted read-only, except while videos are being prepared for a portrait screen.
+- Files sent from the interface go to a dedicated folder on the SD card: only videos and pictures are accepted, names are cleaned up, and the administration password, when set, is required as for any other action.
 
 ## Troubleshooting
 
@@ -427,7 +443,7 @@ c3vp/
   engine.py     state machine: loop, launched video, end hold, fades, pictures
   player.py     mpv driven over JSON IPC (separate process, restarted if it crashes)
   remote.py     remotes through evdev, hot plug
-  media.py      USB key, ffprobe, thumbnails, full screen pictures
+  media.py      USB key and SD card files, ffprobe, thumbnails, full screen pictures
   web.py        REST API, live events (SSE), phone connectivity checks
   system.py     Bluetooth, hotspot, power
   updater.py    updates, version rotation, rollback

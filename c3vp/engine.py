@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Callable
 
 from . import media, orientation, screens, system, wificard
-from .config import DATA_DIR, LOGO_SCREEN, MEDIA_ROOT, RUN_DIR, Store
+from .config import DATA_DIR, LOGO_SCREEN, MEDIA_ROOT, RUN_DIR, SD_MEDIA, Store
 from .player import BasePlayer
 from .rotator import Rotator
 
@@ -44,13 +44,19 @@ STAMP_DIR = RUN_DIR / "stamped"     # en mémoire vive
 
 class Engine:
     def __init__(self, store: Store, player: BasePlayer, media_root: Path = MEDIA_ROOT,
-                 splash_s: int = 0):
+                 splash_s: int = 0, sd_root: Path | None = None):
         self.splash_s = splash_s
         self.card = wificard.WifiCard(store.path.parent / "wifi-card.json")
         self.countdown: int | None = None     # secondes restantes de l'écran d'accueil
         self.store = store
         self.player = player
         self.root = media_root
+        # Fichiers envoyés depuis l'interface, sur la carte SD
+        self.sd_root = sd_root or (Path(SD_MEDIA) if SD_MEDIA else store.path.parent / "media")
+        try:
+            self.sd_root.mkdir(parents=True, exist_ok=True)
+        except OSError as e:
+            log.error("dossier des fichiers envoyés impossible à créer : %s", e)
         self.mode = "boot"          # boot | idle | confirm | preparing | standalone | manual | end_pause
         self.current: str | None = None   # chemin relatif en cours
         self.current_key: int | None = None
@@ -342,9 +348,14 @@ class Engine:
 
     # ---------- utilitaires ----------
     def _abs(self, rel: str | None) -> Path | None:
-        if not rel or not self.usb:
+        if not rel:
             return None
-        p = media.resolve(rel, self.root)
+        if media.is_sd(rel):
+            p = media.resolve(rel, self.root, self.sd_root)
+        elif not self.usb:
+            return None
+        else:
+            p = media.resolve(rel, self.root)
         return p if p and p.is_file() else None
 
     def _target_volume(self, mute: bool) -> int:
@@ -728,7 +739,8 @@ class Engine:
             return None
         try:
             return await asyncio.to_thread(media.render_overlay, rel, self.player.width,
-                                           self.player.height, OVERLAY_DIR, self.root, self.turn)
+                                           self.player.height, OVERLAY_DIR, self.root, self.turn,
+                                           self.sd_root)
         except Exception as e:
             log.error("image %s illisible : %s", rel, e)
             return None

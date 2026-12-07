@@ -341,7 +341,9 @@ class Rotator:
             self.on_change()
             rel, src, name = job
             try:
-                await self._convert(src, self.out_dir / name, self.turn)
+                # Vidéo de la carte : sa copie y reste (la clé peut partir)
+                await self._convert(src, self.out_dir / name, self.turn,
+                                    on_key=not rel.startswith("sd:"))
                 log.info("copie pivotée prête : %s", rel)
             except asyncio.CancelledError:
                 raise
@@ -367,14 +369,15 @@ class Rotator:
                 raise OSError(28, "place insuffisante")
             spare.pop(0).unlink(missing_ok=True)
 
-    async def _convert(self, src: Path, dst: Path, turn: int):
-        """dst : copie prévue sur la carte ; la clé est préférée."""
+    async def _convert(self, src: Path, dst: Path, turn: int, on_key: bool = True):
+        """dst : copie prévue sur la carte ; la clé est préférée pour une
+        vidéo de la clé."""
         info = await asyncio.to_thread(inspect, src)
         if not info["width"]:
             raise ConversionError("aucun flux vidéo", "unreadable")
         rate = video_bitrate(info["width"], info["height"])
         need = int(info["duration"] * (rate + 200_000) / 8 * 1.15)
-        if self.key and await self.key.open():
+        if on_key and self.key and await self.key.open():
             try:
                 if need > FAT_LIMIT and self.key.filesystem() == "vfat":
                     raise OSError(28, "fichier trop grand pour la clé")

@@ -18,6 +18,9 @@ IS_LINUX = sys.platform.startswith("linux")
 # Répertoires (surchargés par variables d'environnement pour le dev sous Windows)
 DATA_DIR = Path(os.environ.get("C3VP_DATA", "/var/lib/c3vp" if IS_LINUX else "./dev-data"))
 MEDIA_ROOT = Path(os.environ.get("C3VP_MEDIA", "/media/c3vp-usb" if IS_LINUX else "./dev-media"))
+# Fichiers envoyés depuis l'interface : sur la carte SD, à côté de l'état
+# (par défaut <dossier de state.json>/media)
+SD_MEDIA = os.environ.get("C3VP_SD_MEDIA")
 RUN_DIR = Path(os.environ.get("C3VP_RUN", "/run/c3vp" if IS_LINUX else "./dev-data/run"))
 STATIC_DIR = Path(__file__).parent / "static"
 LOGO_SCREEN = STATIC_DIR / "img" / "idle-screen.png"

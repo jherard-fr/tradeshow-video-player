@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
 import ipaddress
 import json
 import logging
 import os
 import re
 import time
+import unicodedata
 from urllib.parse import urlsplit
 
 from fastapi import FastAPI, HTTPException, Request
@@ -17,9 +19,10 @@ from fastapi.staticfiles import StaticFiles
 
 from . import __version__, media, system, updater
 from .auth import Auth
-from .config import ACTIONS, IS_LINUX, STATIC_DIR, Store
+from .config import ACTIONS, IMAGE_EXT, IS_LINUX, STATIC_DIR, VIDEO_EXT, Store
 from .engine import Engine
 from .remote import RemoteManager
+from .rotator import RESERVE
 
 log = logging.getLogger("c3vp.web")
 
@@ -33,6 +36,11 @@ PREPARING = "Préparation des vidéos pour le portrait en cours : patientez ou r
 # Ce qui reste possible pendant la préparation : orientation, accès, redémarrage
 OPEN_WHILE_PREPARING = ("/api/settings", "/api/auth", "/api/system/", "/api/report/", "/api/orientation/")
 CONFIRMING = "Confirmez d'abord le sens de l'écran, ou revenez en paysage"
+# Envoi de fichiers vers la carte SD, par morceaux (reprise après coupure)
+UPLOAD_CHUNK_MAX = 16 * 1024 * 1024
+UPLOAD_DIR = ".envois"                  # caché : ignoré par la lecture des fichiers
+UPLOAD_EXPIRE_S = 24 * 3600             # envoi abandonné : morceaux effacés
+UPLOAD_NAME_MAX = 120
 HW_KEYS = {"hwdec", "vo", "gpu_context", "audio_device", "drm_mode", "fade_method"}
 
 
@@ -46,6 +54,24 @@ def foreign_page(method: str, host: str, headers) -> bool:
         return True
     origin = headers.get("origin")
     return origin is not None and urlsplit(origin).netloc.lower() != host.lower()
+
+
+def upload_name(name: str) -> str | None:
+    """Nom sûr pour un fichier envoyé (sans dossier), ou None s'il n'est ni
+    une vidéo ni une image."""
+    name = unicodedata.normalize("NFC", str(name or "")).replace("\\", "/").split("/")[-1]
+    name = re.sub(r'[\x00-\x1f\x7f<>:"|?*]', "_", name).strip().lstrip(".").strip()
+    stem, ext = os.path.splitext(name)
+    ext = ext.lower()
+    if not stem or ext not in VIDEO_EXT | IMAGE_EXT:
+        return None
+    while len((stem + ext).encode("utf-8")) > UPLOAD_NAME_MAX:
+        stem = stem[:-1]
+    return stem.rstrip() + ext
+
+
+def gigabytes(n: int) -> str:
+    return f"{n / 1e9:.1f}".replace(".", ",") + " Go"
 
 
 def is_portal_probe(host_header: str) -> bool:
@@ -149,15 +175,17 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
             scan_state["busy"] = True
             try:
                 known_before = set(store.data["known_files"])
-                listing = await asyncio.to_thread(media.scan, engine.root)
+                listing = await asyncio.to_thread(media.scan, engine.root, engine.sd_root)
                 items = listing["videos"] + listing["images"]
                 for done, item in enumerate(items):
                     scan_state["progress"] = {"done": done, "total": len(items)}
                     engine.notify()
                     if done < len(listing["videos"]):
-                        item["probe"] = await asyncio.to_thread(prober.probe, item["path"], engine.root)
+                        item["probe"] = await asyncio.to_thread(prober.probe, item["path"],
+                                                                engine.root, engine.sd_root)
                     async with thumb_lock:
-                        await asyncio.to_thread(media.thumbnail, item["path"], engine.root)
+                        await asyncio.to_thread(media.thumbnail, item["path"], engine.root,
+                                                engine.sd_root)
                 for item in items:
                     item["new"] = item["path"] not in known_before
                 store.remember_files([i["path"] for i in items])
@@ -174,8 +202,9 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
         bindings = []
         for b in store.bindings:
             item = dict(b)
-            item["missing"] = bool(b.get("target")) and (not engine.usb or (
-                scan_state["at"] is not None and b["target"] not in present))
+            item["missing"] = bool(b.get("target")) and (
+                (not engine.usb and not media.is_sd(b["target"])) or (
+                    scan_state["at"] is not None and b["target"] not in present))
             bindings.append(item)
         idx = binding_index()
         sa = store.standalone
@@ -197,7 +226,8 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
             "media": {"videos": decorate(scan_state["videos"]), "images": decorate(scan_state["images"]),
                       "scanned_at": scan_state["at"], "busy": scan_state["busy"],
                       "progress": scan_state["progress"],
-                      "label": media.usb_label(engine.root) if engine.usb else None},
+                      "label": media.usb_label(engine.root) if engine.usb else None,
+                      "card": system.storage(engine.sd_root), "reserve": RESERVE},
             "remotes": remotes.describe() if remotes else [],
             "remote_support": bool(remotes and remotes.available),
             "profiles": profile_list(),
@@ -315,7 +345,7 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
     # ---------- lecture de l'état ----------
     @app.get("/api/state")
     async def get_state():
-        if scan_state["at"] is None and engine.usb and not scan_state["busy"]:
+        if scan_state["at"] is None and not scan_state["busy"]:
             scan_state["busy"] = True  # la page reçoit "lecture en cours" tout de suite
             asyncio.create_task(do_scan())
         return full_state()
@@ -358,8 +388,6 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
 
     @app.post("/api/scan")
     async def scan():
-        if not engine.usb:
-            raise HTTPException(409, "Aucune clé USB détectée")
         await do_scan()
         return full_state()
 
@@ -367,14 +395,117 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
     async def thumb(path: str):
         # Une vignette à la fois : le Pi 3B+ doit garder du processeur pour la vidéo
         async with thumb_lock:
-            p = await asyncio.to_thread(media.thumbnail, path, engine.root)
+            p = await asyncio.to_thread(media.thumbnail, path, engine.root, engine.sd_root)
         if not p:
             raise HTTPException(404, "Pas de vignette")
         return FileResponse(p, media_type="image/jpeg", headers={"Cache-Control": "max-age=86400"})
 
     @app.get("/api/probe")
     async def probe(path: str):
-        return await asyncio.to_thread(prober.probe, path, engine.root)
+        return await asyncio.to_thread(prober.probe, path, engine.root, engine.sd_root)
+
+    # ---------- envoi de fichiers vers la carte SD ----------
+    uploads: dict[str, dict] = {}       # id -> {"name", "size", "lock"}
+    upload_dir = engine.sd_root / UPLOAD_DIR
+
+    def upload_cleanup():
+        """Morceaux d'envois abandonnés depuis longtemps : effacés. Ceux d'un
+        envoi récent restent, pour reprendre après une coupure."""
+        try:
+            for part in upload_dir.glob("*.part"):
+                if time.time() - part.stat().st_mtime > UPLOAD_EXPIRE_S:
+                    part.unlink(missing_ok=True)
+        except OSError:
+            pass
+
+    upload_cleanup()
+
+    def card_free() -> int:
+        s = system.storage(engine.sd_root)
+        return s["free"] if s else 0
+
+    @app.post("/api/upload")
+    async def upload_start(request: Request):
+        """Annonce d'un envoi : nom, taille, remplacement accepté ou non.
+        Répond où reprendre si une partie est déjà arrivée."""
+        d = await body(request)
+        name = upload_name(d.get("name"))
+        if not name:
+            raise HTTPException(400, "Seules les vidéos et les images sont acceptées")
+        try:
+            size = int(d.get("size") or 0)
+        except (TypeError, ValueError):
+            size = 0
+        if size <= 0:
+            raise HTTPException(400, "Fichier vide")
+        final = engine.sd_root / name
+        if final.exists() and not d.get("replace"):
+            return JSONResponse({"error": "Un fichier porte déjà ce nom sur la carte SD",
+                                 "exists": True, "name": media.SD_PREFIX + name}, status_code=409)
+        uid = hashlib.sha1(f"{name}|{size}".encode("utf-8")).hexdigest()[:16]
+        part = upload_dir / f"{uid}.part"
+        try:
+            upload_dir.mkdir(parents=True, exist_ok=True)
+            offset = part.stat().st_size if part.is_file() else 0
+        except OSError:
+            offset = 0
+        if offset > size:
+            part.unlink(missing_ok=True)
+            offset = 0
+        free = card_free()
+        if size - offset + RESERVE > free:
+            raise HTTPException(507, f"Place insuffisante sur la carte SD : "
+                                     f"{gigabytes(size - offset + RESERVE)} nécessaires, "
+                                     f"{gigabytes(free)} libres")
+        entry = uploads.get(uid) or {"lock": asyncio.Lock()}
+        entry.update(name=name, size=size, replace=bool(d.get("replace")))
+        uploads[uid] = entry
+        return {"id": uid, "name": media.SD_PREFIX + name, "offset": offset, "size": size}
+
+    @app.put("/api/upload/{uid}")
+    async def upload_chunk(uid: str, request: Request, offset: int = 0):
+        """Un morceau du fichier, à la suite de ce qui est déjà arrivé."""
+        entry = uploads.get(uid)
+        if not entry:
+            raise HTTPException(404, "Envoi inconnu : recommencez")
+        async with entry["lock"]:
+            part = upload_dir / f"{uid}.part"
+            have = part.stat().st_size if part.is_file() else 0
+            if offset != have:
+                return JSONResponse({"error": "Reprise de l'envoi", "offset": have}, status_code=409)
+            data = bytearray()
+            async for chunk in request.stream():
+                data += chunk
+                if len(data) > UPLOAD_CHUNK_MAX or have + len(data) > entry["size"]:
+                    raise HTTPException(413, "Morceau trop volumineux")
+            if len(data) + RESERVE // 2 > card_free():
+                raise HTTPException(507, "Place insuffisante sur la carte SD")
+
+            def write() -> int:
+                with open(part, "ab") as f:
+                    f.write(data)
+                    f.flush()
+                    os.fsync(f.fileno())
+                return part.stat().st_size
+
+            have = await asyncio.to_thread(write)
+            if have < entry["size"]:
+                return {"offset": have, "done": False}
+            final = engine.sd_root / entry["name"]
+            if final.exists() and not entry["replace"]:
+                raise HTTPException(409, "Un fichier porte déjà ce nom sur la carte SD")
+            await asyncio.to_thread(os.replace, part, final)
+            uploads.pop(uid, None)
+            log.info("fichier reçu sur la carte : %s (%d octets)", entry["name"], have)
+        asyncio.create_task(do_scan())
+        return {"offset": have, "done": True, "name": media.SD_PREFIX + entry["name"]}
+
+    @app.delete("/api/upload/{uid}")
+    async def upload_cancel(uid: str):
+        uploads.pop(uid, None)
+        if re.fullmatch(r"[0-9a-f]{16}", uid):
+            (upload_dir / f"{uid}.part").unlink(missing_ok=True)
+        return {"ok": True}
 
     # ---------- affectations ----------
     @app.post("/api/learn")
@@ -500,8 +631,8 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
         files = {b["target"] for b in store.bindings if b.get("target")}
         if (p.get("standalone") or {}).get("path"):
             files.add(p["standalone"]["path"])
-        if not engine.usb:
-            state["profile_missing"] = len(files)
+        if not engine.usb and scan_state["at"] is None:
+            state["profile_missing"] = sum(not media.is_sd(f) for f in files)
         elif scan_state["at"] is not None:
             present = {i["path"] for i in scan_state["videos"] + scan_state["images"]}
             state["profile_missing"] = len(files - present)

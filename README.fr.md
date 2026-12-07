@@ -13,6 +13,7 @@ Une réalisation de [Crystal Trois](https://crystal-trois.com) - [video-player.c
 - Une **vidéo stand alone** démarre à l'allumage et tourne en boucle à l'infini, avec un fondu au noir entre deux répétitions.
 - Chaque **bouton de la télécommande** peut lancer une vidéo. À la fin, courte pause sur la dernière image, puis fondu et retour à la boucle.
 - Un bouton peut afficher une **image de la clé USB tant qu'il est enfoncé**.
+- **[Envoi de fichiers depuis un téléphone](#envoi-de-fichiers-depuis-un-téléphone)** : pas de clé USB sous la main ? Envoyez vidéos et images sur la carte SD du lecteur depuis l'interface web ; un envoi interrompu reprend là où il s'était arrêté.
 - **[Configurations enregistrées](#configurations-enregistrées)** : la vidéo stand alone, les boutons, les réglages de lecture et l'orientation de l'écran, gardés sous le nom de votre choix et rappelés d'un appui (une configuration par salon, par exemple).
 - **Son réglable à la télécommande** : volume plus, volume moins et son coupé, sans passer par l'interface. Pause et retour à la boucle aussi.
 - Durée du fondu et pause de fin réglables ; son coupé global ou par vidéo.
@@ -32,16 +33,17 @@ Une réalisation de [Crystal Trois](https://crystal-trois.com) - [video-player.c
 3. [Écran en portrait](#écran-en-portrait)
 4. [Fiche des boutons à imprimer](#fiche-des-boutons-à-imprimer)
 5. [Configurations enregistrées](#configurations-enregistrées)
-6. [Matériel](#matériel)
-7. [Modèles de Raspberry Pi compatibles](#modèles-de-raspberry-pi-compatibles)
-8. [Télécommande](#télécommande)
-9. [Installation](#installation)
-10. [Notice d'utilisation](#notice-dutilisation)
-11. [Formats de vidéos et d'images](#formats-de-vidéos-et-dimages)
-12. [Mises à jour](#mises-à-jour)
-13. [Sécurité](#sécurité)
-14. [Dépannage](#dépannage)
-15. [Développement et licence](#développement-et-licence)
+6. [Envoi de fichiers depuis un téléphone](#envoi-de-fichiers-depuis-un-téléphone)
+7. [Matériel](#matériel)
+8. [Modèles de Raspberry Pi compatibles](#modèles-de-raspberry-pi-compatibles)
+9. [Télécommande](#télécommande)
+10. [Installation](#installation)
+11. [Notice d'utilisation](#notice-dutilisation)
+12. [Formats de vidéos et d'images](#formats-de-vidéos-et-dimages)
+13. [Mises à jour](#mises-à-jour)
+14. [Sécurité](#sécurité)
+15. [Dépannage](#dépannage)
+16. [Développement et licence](#développement-et-licence)
 
 ## Installation simplifiée
 
@@ -141,7 +143,7 @@ Un même lecteur sert souvent à plusieurs événements : un salon avec sa boucl
 |---|---|
 | La **vidéo stand alone** et son son coupé | Les réglages matériels (décodage vidéo, sortie audio, mode d'affichage de la TV, méthode de fondu) |
 | Toutes les **affectations des boutons** : vidéo ou image, nom affiché, son coupé, pause et retour | Le Wi-Fi du lecteur, le mot de passe, les télécommandes appairées |
-| Les **réglages de lecture** : fondu, pause de fin, volume, son coupé global, relance par le même bouton, mode et pause des images | Les fichiers eux-mêmes, qui restent sur la clé USB |
+| Les **réglages de lecture** : fondu, pause de fin, volume, son coupé global, relance par le même bouton, mode et pause des images | Les fichiers eux-mêmes, qui restent sur la clé USB ou la carte SD |
 | L'**orientation de l'écran** (paysage ou portrait, et son sens) | |
 
 Les configurations sont gardées sur la carte SD du lecteur, pas sur la clé : elles survivent à un changement de clé et à une mise à jour. Jusqu'à 30 configurations, de 60 caractères de nom au plus.
@@ -160,13 +162,26 @@ La configuration identique au réglage du moment porte la mention **En cours**. 
 - Si la configuration change le sens de l'écran, la TV affiche d'abord la **mire** à confirmer, comme depuis les réglages. Les copies portrait déjà fabriquées sont gardées sur la clé (dossier `.c3vp-portrait`) et **reprises sans nouvelle préparation**. Seules les vidéos jamais préparées dans ce sens, ou remplacées depuis, sont converties. Le lecteur n'efface d'anciennes copies que lorsque la place manque pour en fabriquer de nouvelles.
 - Pendant une préparation portrait ou tant que la mire attend sa confirmation, on ne peut pas rappeler de configuration, comme pour les autres réglages : attendre la fin, ou revenir en paysage.
 
+## Envoi de fichiers depuis un téléphone
+
+La clé USB n'est plus le seul chemin : vidéos et images peuvent être **envoyées sur la carte SD du lecteur** depuis l'interface web, depuis un téléphone ou un ordinateur. **Onglet Fichiers > Envoyer des fichiers**, puis choisir un ou plusieurs fichiers.
+
+- Les fichiers envoyés s'ajoutent à ceux de la clé, avec un repère **Carte SD**. Ils s'utilisent exactement de la même façon : vidéo stand alone, boutons, configurations enregistrées, écran en portrait. Ils sont lus **sans aucune clé branchée**.
+- L'envoi se fait par morceaux : si le téléphone se met en veille ou si le Wi-Fi décroche, il **reprend là où il s'était arrêté** dès que la connexion revient. Gardez la page ouverte et l'écran allumé jusqu'à la fin.
+- Comptez de l'ordre de **3 à 5 minutes par Go** sur le Wi-Fi du lecteur, environ **1 minute par Go** avec un câble Ethernet (estimations, à confirmer sur le matériel). Le temps restant est affiché pour chaque fichier.
+- Avant l'envoi, le lecteur vérifie la place : il garde toujours 1 Go libre sur la carte pour le système, les mises à jour et les copies portrait. Une carte de 16 Go ou plus est conseillée pour y garder des vidéos.
+- Un fichier du même nom n'est remplacé qu'après confirmation. Les formats acceptés sont ceux de [Formats de vidéos et d'images](#formats-de-vidéos-et-dimages).
+- **Rien n'est jamais effacé automatiquement** : les fichiers envoyés restent disponibles pour toutes les configurations enregistrées.
+
+Les copies portrait des vidéos envoyées sur la carte restent sur la carte, même quand une clé est branchée.
+
 ## Matériel
 
 | Élément | Recommandation |
 |---|---|
 | Carte | Raspberry Pi 3B+ (voir ci-dessous) |
 | Alimentation | Bloc officiel 5,1 V 2,5 A pour un Pi 3B+. Une alimentation faible provoque des saccades. |
-| Carte microSD | 8 Go minimum avec l'image prête à l'emploi, 16 Go ou plus conseillés (copies en portrait, mises à jour), classe A1 |
+| Carte microSD | 8 Go minimum avec l'image prête à l'emploi, 16 Go ou plus conseillés (copies en portrait, mises à jour, fichiers envoyés depuis un téléphone), classe A1 |
 | Clé USB | FAT32, exFAT ou NTFS. Montée en lecture seule ; seul le mode portrait y écrit, pendant la préparation, dans un dossier caché. |
 | Téléviseur ou écran | Entrée HDMI (le son passe par le HDMI) |
 | Télécommande | Bluetooth HID (voir ci-dessous) |
@@ -278,7 +293,7 @@ Sans `--password`, un mot de passe est généré et affiché à la fin : notez-l
 Au premier démarrage, la TV affiche l'écran au logo ; si le lecteur est relié par câble, il indique **l'adresse IP** à saisir dans le navigateur.
 
 1. Connecter le téléphone au Wi-Fi du lecteur, puis ouvrir **http://10.42.0.1**. Si le téléphone signale un réseau sans Internet, rester connecté. Sur Android, couper les données mobiles si la page ne se charge pas.
-2. Insérer la clé USB, onglet **Clé USB** : les fichiers apparaissent avec vignette et indicateur de compatibilité.
+2. Insérer la clé USB, ou envoyer des fichiers depuis le téléphone, onglet **Fichiers** : les fichiers apparaissent avec vignette et indicateur de compatibilité.
 3. Choisir la **vidéo stand alone**.
 4. Appairer la télécommande (**Réglages > Télécommande Bluetooth**).
 5. Sur chaque vidéo ou image, **Affecter un bouton** et appuyer sur le bouton voulu.
@@ -301,7 +316,7 @@ Au premier démarrage, la TV affiche l'écran au logo ; si le lecteur est relié
 | Bouton retour, ou effacement | Retour au début de la vidéo stand alone |
 | Bouton image | Image plein écran tant qu'il est enfoncé ; la vidéo dessous se met en pause (réglable). L'adresse IP du lecteur s'affiche discrètement en bas à droite. |
 | Volume plus, moins, muet | Pas de 5 %, appui maintenu pour continuer ; le niveau est mémorisé, muet est temporaire |
-| Clé retirée | Écran au logo, puis reprise au retour de la clé |
+| Clé retirée | Écran au logo, puis reprise au retour de la clé. Les fichiers envoyés sur la carte SD continuent d'être lus. |
 
 Une affectation que vous faites reste toujours prioritaire sur l'effet d'origine d'une touche. Un bouton déjà affecté est refusé : retirer d'abord l'affectation existante.
 
@@ -326,7 +341,7 @@ Elle sert à administrer le lecteur par le réseau câblé. Elle est écrite au 
 |---|---|
 | **En direct** | Lecture en cours, pause, retour à la boucle, **télécommande virtuelle**, vidéo stand alone (avec un bouton pour la retirer) |
 | **Boutons** | Affectations : libellé, son coupé, retrait ; boutons pause et retour ; **fiche A4 à imprimer** (ou à enregistrer en PDF) avec miniature, titre et bouton de chaque affectation, et le dessin de la télécommande Boxput ; **configurations enregistrées** pour garder le réglage en cours sous un nom et le rappeler |
-| **Clé USB** | Relire la clé (les nouveaux fichiers sont signalés), choisir la vidéo stand alone, affecter |
+| **Fichiers** | Fichiers de la clé USB et de la carte SD, relecture (les nouveaux fichiers sont signalés), **envoi de fichiers** sur la carte SD, choix de la vidéo stand alone, affectation |
 | **Réglages** | Fondu, pause de fin, volume, mode image, Bluetooth, Wi-Fi, mot de passe d'administration, mises à jour, réglages avancés et diagnostic, redémarrage et extinction. En tête de page : charge du processeur, température et occupation de la clé USB et de la carte SD. |
 | **À propos** | Présentation du projet |
 
@@ -400,6 +415,7 @@ Pour suivre une copie privée du dépôt, coller un jeton GitHub en lecture seul
 - Qui peut sortir la carte peut donc remettre l'accès à zéro : garder le lecteur hors de portée.
 - Les mises à jour installent du code exécuté avec les droits administrateur : ne suivre qu'un dépôt de confiance. **L'installation depuis la clé USB exécute l'archive avec ces droits sans vérifier sa provenance** : n'installer qu'une archive téléchargée par vous-même, jamais celle trouvée sur la clé d'un tiers.
 - Le lecteur tourne sous un utilisateur sans privilèges ; la clé USB est montée en lecture seule, sauf pendant la préparation des vidéos pour un écran en portrait.
+- Les fichiers envoyés depuis l'interface vont dans un dossier dédié de la carte SD : seules les vidéos et les images sont acceptées, les noms sont nettoyés, et le mot de passe d'administration, s'il existe, est exigé comme pour toute autre action.
 
 ## Dépannage
 

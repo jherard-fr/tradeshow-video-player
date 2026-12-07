@@ -325,7 +325,31 @@ const I18N = /*JSON*/{
   "Configuration rappelée : {n} fichier(s) absent(s) de la clé": "Setup recalled: {n} file(s) missing from the key",
   "Configuration rappelée": "Setup recalled",
   "Supprimer la configuration {name} ?": "Delete the setup {name}?",
-  "Configuration supprimée": "Setup deleted"
+  "Configuration supprimée": "Setup deleted",
+  "Gardez cette page ouverte et l'écran allumé. Si la connexion est coupée, l'envoi reprend là où il s'était arrêté.": "Keep this page open and the screen on. If the connection drops, sending resumes where it stopped.",
+  "Fichiers": "Files",
+  "Relire": "Reread",
+  "Envoi vers la carte SD du lecteur": "Sending to the player's SD card",
+  "Envoyer des fichiers": "Send files",
+  "Non envoyé : un fichier porte déjà ce nom": "Not sent: a file already has this name",
+  "Connexion perdue, nouvelle tentative...": "Connection lost, trying again...",
+  "Reçu sur la carte SD": "Received on the SD card",
+  "{free} libres sur la carte SD": "{free} free on the SD card",
+  "Mot de passe requis": "Password required",
+  "{done} sur {total}": "{done} of {total}",
+  "{name} est arrivé sur la carte SD": "{name} has arrived on the SD card",
+  "Place insuffisante sur la carte SD : {need} nécessaires, {free} libres": "Not enough space on the SD card: {need} needed, {free} free",
+  "Analyse des fichiers : {done} sur {total}": "Analysing files: {done} of {total}",
+  "Annulé": "Cancelled",
+  "{name} existe déjà sur la carte SD. Le remplacer ?": "{name} already exists on the SD card. Replace it?",
+  "{s} s": "{s} s",
+  "aucune clé USB": "no USB key",
+  "Aucune clé USB détectée. Insérez-la dans le lecteur, ou envoyez des fichiers sur sa carte SD.": "No USB key detected. Insert it in the player, or send files to its SD card.",
+  "Insérez une clé USB ou envoyez des fichiers": "Insert a USB key or send files",
+  "Connexion au lecteur perdue": "Connection to the player lost",
+  "encore {time}": "{time} left",
+  "{m} min": "{m} min",
+  "Lecture des fichiers en cours...": "Reading files..."
  },
  "server": {
   "JSON invalide": "Invalid JSON",
@@ -404,7 +428,16 @@ const I18N = /*JSON*/{
   "Nom invalide": "Invalid name",
   "Trop de configurations : supprimez-en une": "Too many setups: delete one",
   "Configuration inconnue": "Unknown setup",
-  "Donnez un nom à la configuration": "Give the setup a name"
+  "Donnez un nom à la configuration": "Give the setup a name",
+  "Un fichier porte déjà ce nom sur la carte SD": "A file already has this name on the SD card",
+  "Place insuffisante sur la carte SD : {need} nécessaires, {free} libres": "Not enough space on the SD card: {need} needed, {free} free",
+  "Envoi inconnu : recommencez": "Unknown transfer: start again",
+  "Fichier vide": "Empty file",
+  "Seules les vidéos et les images sont acceptées": "Only videos and pictures are accepted",
+  "Morceau trop volumineux": "Chunk too large",
+  "Place insuffisante sur la carte SD": "Not enough space on the SD card",
+  "Reprise de l'envoi": "Resuming the transfer",
+  "{n} Go": "{n} GB"
  }
 }/*FIN*/;
 

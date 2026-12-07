@@ -156,14 +156,14 @@ function renderUpdateNotice() {
 
 function renderWorking() {
   const m = S.media || {};
-  const busy = !!(m.busy && S.status.usb);
+  const busy = !!m.busy;
   $("#working").hidden = !busy;
   document.body.classList.toggle("is-working", busy);
   if (!busy) return;
   const p = m.progress;
   $("#workingText").textContent = p && p.total
-    ? t("Analyse de la clé : {done} sur {total} fichiers", { done: Math.min(p.done + 1, p.total), total: p.total })
-    : t("Lecture de la clé en cours...");
+    ? t("Analyse des fichiers : {done} sur {total}", { done: Math.min(p.done + 1, p.total), total: p.total })
+    : t("Lecture des fichiers en cours...");
 }
 
 function renderNow() {
@@ -174,7 +174,7 @@ function renderNow() {
   $("#nowMode").textContent = (MODE_LABEL[st.mode] || st.mode) + (st.paused ? " - " + t("en pause") : "");
   let title = t("Aucune vidéo");
   if (st.countdown) title = t("Démarrage dans {seconds} s", { seconds: st.countdown });
-  else if (st.mode === "idle") title = S.status.usb ? t("Choisissez une vidéo stand alone") : t("Insérez une clé USB");
+  else if (st.mode === "idle") title = S.status.usb || S.media.videos.length ? t("Choisissez une vidéo stand alone") : t("Insérez une clé USB ou envoyez des fichiers");
   else if (st.current) title = st.current_label || base(st.current);
   $("#nowTitle").textContent = title;
   const img = $("#nowThumb");
@@ -418,6 +418,8 @@ function compatPill(p) {
   if (p.compat === "warn") return `<span class="pill pill--warn">${t("À tester")}</span>`;
   return `<span class="pill pill--ko">${t("Lecture risquée")}</span>`;
 }
+/* Dossier d'un fichier, sans le préfixe sd: des fichiers de la carte */
+function folderOf(p) { const r = (p || "").replace(/^sd:/, ""); return r.includes("/") ? r.slice(0, r.lastIndexOf("/")) : ""; }
 function fmtDur(s) { if (!s) return ""; const m = Math.floor(s / 60), r = Math.round(s % 60); return `${m} min ${String(r).padStart(2, "0")} s`; }
 
 function renderFiles() {
@@ -427,15 +429,17 @@ function renderFiles() {
   const nNew = [...vids, ...imgs].filter((f) => f.new).length;
   const badge = $("#newBadge");
   badge.hidden = !nNew; badge.textContent = nNew;
-  if (!S.status.usb) $("#usbInfo").textContent = t("Aucune clé USB détectée. Insérez-la dans le lecteur.");
-  else if (m.busy) $("#usbInfo").textContent = t("Lecture de la clé en cours...");
+  if (m.busy) $("#usbInfo").textContent = t("Lecture des fichiers en cours...");
+  else if (!S.status.usb && !vids.length && !imgs.length) $("#usbInfo").textContent = t("Aucune clé USB détectée. Insérez-la dans le lecteur, ou envoyez des fichiers sur sa carte SD.");
   else $("#usbInfo").textContent = [
     vids.length > 1 ? t("{n} vidéos", { n: vids.length }) : t("{n} vidéo", { n: vids.length }),
     imgs.length > 1 ? t("{n} images", { n: imgs.length }) : t("{n} image", { n: imgs.length }),
     nNew > 1 ? t("dont {n} nouveaux fichiers", { n: nNew }) : nNew ? t("dont {n} nouveau fichier", { n: nNew }) : "",
+    S.status.usb ? "" : t("aucune clé USB"),
   ].filter(Boolean).join(", ");
   $("#btnScan").classList.toggle("is-busy", !!m.busy);
-  $("#btnScan").disabled = !!m.busy || !S.status.usb;
+  $("#btnScan").disabled = !!m.busy;
+  renderUploadSpace();
 
   const pass = (f) => filter === "all" || (filter === "new" ? f.new : !f.keys.length && !f.standalone);
   const card = (f, kind, i) => {
@@ -446,10 +450,10 @@ function renderFiles() {
     const keys = f.keys.map((k) => `<span class="kc">${esc(human(k.name) || "#" + k.code)}</span>`).join(" ");
     return `<article class="card file" style="animation-delay:${Math.min(i, 12) * 35}ms">
       <div class="file__img"><img loading="lazy" src="${thumb(f.path)}" alt="" onload="this.classList.add('ok')" onerror="this.remove()">
-        <div class="file__badges">${f.new ? `<span class="pill pill--new">${t("Nouveau")}</span>` : ""}${f.standalone ? '<span class="pill pill--sa">Stand alone</span>' : ""}${kind === "video" ? compatPill(p) : ""}</div></div>
+        <div class="file__badges">${f.source === "sd" ? `<span class="pill pill--sd">${t("Carte SD")}</span>` : ""}${f.new ? `<span class="pill pill--new">${t("Nouveau")}</span>` : ""}${f.standalone ? '<span class="pill pill--sa">Stand alone</span>' : ""}${kind === "video" ? compatPill(p) : ""}</div></div>
       <div class="file__body">
         <div class="file__name">${esc(f.name)}</div>
-        <div class="file__meta">${esc(meta)}${f.path.includes("/") ? " - " + esc(f.path.slice(0, f.path.lastIndexOf("/"))) : ""}</div>
+        <div class="file__meta">${esc(meta)}${folderOf(f.path) ? " - " + esc(folderOf(f.path)) : ""}</div>
         ${p.reasons && p.reasons.length ? `<div class="file__why">${esc(p.reasons.map(tr).join(", "))}</div>` : ""}
         ${keys ? `<div>${keys}</div>` : ""}
         <div class="file__acts">
@@ -480,6 +484,134 @@ $("#btnScan").addEventListener("click", async () => {
   } catch (e) { toast(e.message, "err"); }
   finally { $("#btnScan").classList.remove("is-busy"); }
 });
+
+/* ---------- envoi de fichiers vers la carte SD ----------
+   Par morceaux : une coupure (téléphone en veille, Wi-Fi perdu) ne fait
+   perdre que le morceau en cours, l'envoi reprend où il s'était arrêté. */
+const CHUNK = 8 * 1024 * 1024;
+const uploadQueue = [];       // { file, el, cancelled }
+let uploading = false;
+
+function renderUploadSpace() {
+  const c = S.media.card;
+  $("#uploadSpace").textContent = c && c.total ? t("{free} libres sur la carte SD", { free: gigabytes(Math.max(0, c.free - (S.media.reserve || 0))) }) : "";
+}
+
+function uploadRow(file) {
+  const el = document.createElement("div");
+  el.className = "upload";
+  el.innerHTML = `<div class="upload__top"><span class="upload__name"></span><button class="btn btn--sm" data-cancel>${t("Annuler")}</button></div>
+    <div class="prep__bar"><i></i></div><span class="upload__state"></span>`;
+  $(".upload__name", el).textContent = file.name;
+  $("#uploadList").append(el);
+  return el;
+}
+
+function uploadState(item, state, text, percent) {
+  item.el.dataset.state = state;
+  $(".upload__state", item.el).textContent = text;
+  if (percent != null) $(".prep__bar i", item.el).style.width = percent + "%";
+  if (state !== "sending" && state !== "waiting") $("[data-cancel]", item.el).remove();
+}
+
+$("#btnUpload").addEventListener("click", () => $("#uploadInput").click());
+$("#uploadInput").addEventListener("change", (e) => {
+  const files = [...e.target.files];
+  e.target.value = "";
+  if (!files.length) return;
+  const c = S.media.card;
+  const need = files.reduce((n, f) => n + f.size, 0);
+  const free = c ? c.free - (S.media.reserve || 0) : 0;
+  if (c && need > free) {
+    toast(t("Place insuffisante sur la carte SD : {need} nécessaires, {free} libres", { need: gigabytes(need), free: gigabytes(Math.max(0, free)) }), "err");
+    return;
+  }
+  $("#uploads").hidden = false;
+  for (const file of files) {
+    const item = { file, el: uploadRow(file), cancelled: false };
+    $("[data-cancel]", item.el).addEventListener("click", () => { item.cancelled = true; uploadState(item, "error", t("Annulé"), null); });
+    uploadState(item, "waiting", t("En attente"), 0);
+    uploadQueue.push(item);
+  }
+  if (!uploading) runUploads();
+});
+
+window.addEventListener("beforeunload", (e) => { if (uploading) { e.preventDefault(); e.returnValue = ""; } });
+
+async function runUploads() {
+  uploading = true;
+  try {
+    while (uploadQueue.length) {
+      const item = uploadQueue.shift();
+      if (!item.cancelled) await uploadOne(item);
+    }
+  } finally { uploading = false; }
+}
+
+const pause = (ms) => new Promise((r) => setTimeout(r, ms));
+
+/* Annonce de l'envoi : renvoie { id, offset } ou null (refusé, annulé) */
+async function uploadStart(item, replace) {
+  const r = await fetch("/api/upload", { method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ name: item.file.name, size: item.file.size, replace }) });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 401) { showLogin(); throw new Error(t("Mot de passe requis")); }
+  if (r.status === 409 && j.exists) {
+    if (!replace && confirm(t("{name} existe déjà sur la carte SD. Le remplacer ?", { name: item.file.name }))) return uploadStart(item, true);
+    uploadState(item, "error", t("Non envoyé : un fichier porte déjà ce nom"), null);
+    return null;
+  }
+  if (!r.ok) throw new Error((j && tr(j.error)) || t("Erreur {code}", { code: r.status }));
+  item.replace = replace;
+  return j;
+}
+
+async function uploadOne(item) {
+  const size = item.file.size;
+  let session, failures = 0;
+  const started = Date.now();
+  let startOffset = null;
+  try {
+    session = await uploadStart(item, false);
+    if (!session) return;
+    let offset = session.offset;
+    startOffset = offset;
+    while (offset < size) {
+      if (item.cancelled) { fetch("/api/upload/" + session.id, { method: "DELETE" }).catch(() => {}); return; }
+      const sent = offset - startOffset, elapsed = (Date.now() - started) / 1000;
+      const left = sent > 0 && elapsed > 2 ? Math.round(((size - offset) / sent) * elapsed) : null;
+      uploadState(item, "sending", t("{done} sur {total}", { done: megabytes(offset), total: megabytes(size) })
+        + (left != null ? " - " + t("encore {time}", { time: fmtLeft(left) }) : ""), Math.floor((offset / size) * 100));
+      let r, j;
+      try {
+        r = await fetch(`/api/upload/${session.id}?offset=${offset}`, { method: "PUT",
+          headers: { "Content-Type": "application/octet-stream" }, body: item.file.slice(offset, offset + CHUNK) });
+        j = await r.json().catch(() => ({}));
+      } catch {
+        // Connexion coupée : on attend qu'elle revienne, puis on reprend
+        if (++failures > 40) throw new Error(t("Connexion au lecteur perdue"));
+        uploadState(item, "sending", t("Connexion perdue, nouvelle tentative..."), null);
+        await pause(3000);
+        try { session = await uploadStart(item, !!item.replace) || session; offset = session.offset; } catch { /* encore coupé */ }
+        continue;
+      }
+      if (r.status === 409 && typeof j.offset === "number") { offset = j.offset; continue; }
+      if (r.status === 404) { session = await uploadStart(item, !!item.replace); if (!session) return; offset = session.offset; continue; }
+      if (r.status === 401) { showLogin(); throw new Error(t("Mot de passe requis")); }
+      if (!r.ok) throw new Error((j && tr(j.error)) || t("Erreur {code}", { code: r.status }));
+      failures = 0;
+      offset = j.offset;
+    }
+    uploadState(item, "done", t("Reçu sur la carte SD"), 100);
+    toast(t("{name} est arrivé sur la carte SD", { name: item.file.name }), "ok");
+  } catch (e) {
+    uploadState(item, "error", e.message, null);
+    toast(e.message, "err");
+  }
+}
+
+function megabytes(n) { return n >= 1e9 ? gigabytes(n) : Math.round(n / 1e6) + " " + t("Mo"); }
+function fmtLeft(s) { return s >= 60 ? t("{m} min", { m: Math.ceil(s / 60) }) : t("{s} s", { s }); }
 
 $("#app").addEventListener("click", async (e) => {
   const a = e.target.closest("[data-assign-file]");

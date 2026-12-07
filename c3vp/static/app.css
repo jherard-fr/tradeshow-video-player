@@ -348,3 +348,18 @@ a.sheet-link{text-decoration:none;white-space:nowrap}
 .meter small.muted{margin:0;font-size:12px}
 .meter .scale{margin:3px 0}
 .confirm__acts{display:grid;gap:10px;margin-top:4px}
+
+/* Envoi de fichiers vers la carte SD */
+.head-acts{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end}
+.uploads{display:grid;gap:10px;margin:0 0 16px;padding:14px 16px}
+.uploads[hidden]{display:none}
+.uploads__head{display:flex;gap:10px;align-items:baseline;justify-content:space-between;flex-wrap:wrap}
+.uploads__tip{margin:0;font-size:13px}
+.upload{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--line)}
+.upload__top{display:flex;gap:10px;align-items:center;justify-content:space-between}
+.upload__name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.upload__state{font:12px var(--font-mono);color:var(--mist)}
+.upload[data-state="error"] .upload__state{color:var(--danger)}
+.upload[data-state="done"] .prep__bar i{background:var(--quartz)}
+.upload[data-state="error"] .prep__bar i{background:var(--danger)}
+.pill--sd{border-color:var(--emerald);color:var(--emerald)}

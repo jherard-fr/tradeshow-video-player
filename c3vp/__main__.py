@@ -23,23 +23,21 @@ async def usb_watcher(engine: Engine, app):
         mounted = await asyncio.to_thread(media.usb_mounted, engine.root)
         if mounted != engine.usb:
             await engine.usb_changed(mounted)
-            if mounted:
-                try:
-                    await app.state.do_scan()
-                except Exception:
-                    log.exception("relecture de la clé")
+            try:        # clé retirée : ses fichiers quittent la liste, ceux de la carte restent
+                await app.state.do_scan()
+            except Exception:
+                log.exception("relecture des fichiers")
         await asyncio.sleep(2)
 
 
 async def initial_scan(engine: Engine, app):
-    """Lecture de la clé au démarrage, en arrière-plan (sinon la première
-    page ouverte attendrait l'analyse de toutes les vidéos)."""
+    """Lecture de la clé et de la carte au démarrage, en arrière-plan (sinon
+    la première page ouverte attendrait l'analyse de toutes les vidéos)."""
     await asyncio.sleep(3)
-    if engine.usb:
-        try:
-            await app.state.do_scan()
-        except Exception:
-            log.exception("lecture initiale de la clé")
+    try:
+        await app.state.do_scan()
+    except Exception:
+        log.exception("lecture initiale des fichiers")
 
 
 async def main():
