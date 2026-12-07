@@ -210,6 +210,7 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
                  "images": sum(1 for b in p.get("bindings") or [] if b.get("action") == "image"),
                  "buttons": len(p.get("bindings") or []),
                  "standalone": (p.get("standalone") or {}).get("path"),
+                 "orientation": (p.get("settings") or {}).get("orientation"),
                  "current": all(p.get(k) == current[k] for k in current)}
                 for p in store.profiles]
 
@@ -490,10 +491,10 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
     @app.post("/api/profiles/{profile_id}/load")
     async def load_profile(profile_id: str):
         try:
-            p = store.load_profile(profile_id)
+            p, turned = store.load_profile(profile_id)
         except LookupError as e:
             raise HTTPException(404, str(e))
-        await engine.profile_loaded()
+        await engine.profile_loaded(turned)
         state = full_state()
         # Fichiers de la configuration absents de la clé lue : signalés, pas bloquants
         files = {b["target"] for b in store.bindings if b.get("target")}

@@ -368,6 +368,7 @@ function renderProfiles() {
   $("#profiles").innerHTML = list.length ? list.map((p) => {
     const parts = [t("{n} bouton(s)", { n: p.buttons })];
     if (p.standalone) parts.push(t("stand alone : {file}", { file: base(p.standalone) }));
+    if (p.orientation && p.orientation !== "landscape") parts.push(t("portrait"));
     if (p.saved_at) parts.push(new Date(p.saved_at * 1000).toLocaleDateString(LANG === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "short", year: "numeric" }));
     return `<div class="li"><div><b>${esc(p.name)}</b><small>${esc(parts.join(" - "))}</small></div>
       <div class="row">${p.current ? `<span class="state on">${t("En cours")}</span>` : `<button class="btn btn--sm btn--primary" data-profile-load="${esc(p.id)}">${t("Rappeler")}</button>`}
@@ -396,7 +397,7 @@ $("#profiles").addEventListener("click", async (e) => {
   try {
     if (load) {
       const saved = (S.profiles || []).some((x) => x.current);
-      const msg = saved ? t("Rappeler la configuration {name} ? La stand alone, les boutons et les réglages de lecture seront remplacés.", { name: p.name })
+      const msg = saved ? t("Rappeler la configuration {name} ? La stand alone, les boutons, les réglages de lecture et l'orientation seront remplacés.", { name: p.name })
         : t("Rappeler la configuration {name} ? Le réglage en cours n'est enregistré dans aucune configuration et sera perdu.", { name: p.name });
       if (!confirm(msg)) return;
       const s = await api("POST", `/api/profiles/${encodeURIComponent(p.id)}/load`);

@@ -44,16 +44,37 @@ class StoreProfileTest(unittest.TestCase):
         s.add_binding(binding(3, "autre.mp4"))
         s.update_settings({"fade_s": 0, "volume": 30, "orientation": "portrait_left"})
 
-        s.load_profile(saved["id"])
+        _, turned = s.load_profile(saved["id"])
+        self.assertTrue(turned)
         self.assertEqual(s.standalone, {"path": "salon/boucle.mp4", "mute": True})
         self.assertEqual([b["key_code"] for b in s.bindings], [2])
         self.assertEqual((s.settings["fade_s"], s.settings["volume"]), (2.5, 70))
-        # l'orientation tient à l'installation : inchangée
-        self.assertEqual(s.settings["orientation"], "portrait_left")
+        self.assertEqual(s.settings["orientation"], "landscape")
+        self.assertTrue(s.settings["orientation_confirmed"])
         # et tout survit à un redémarrage
         again = Store(self.path)
         self.assertEqual(again.profiles[0]["name"], "Salon de Lyon")
         self.assertEqual(again.standalone["path"], "salon/boucle.mp4")
+
+    def test_orientation_needs_the_test_screen_again(self):
+        s = self.store
+        s.update_settings({"orientation": "portrait_right", "orientation_confirmed": True})
+        portrait = s.save_profile("Portrait")["id"]
+        s.update_settings({"orientation": "landscape"})
+        landscape = s.save_profile("Paysage")["id"]
+        _, turned = s.load_profile(portrait)
+        self.assertTrue(turned)
+        self.assertEqual(s.settings["orientation"], "portrait_right")
+        self.assertFalse(s.settings["orientation_confirmed"])     # mire à valider
+        s.update_settings({"orientation_confirmed": True})
+        _, turned = s.load_profile(portrait)                     # même sens : rien à revoir
+        self.assertFalse(turned)
+        self.assertTrue(s.settings["orientation_confirmed"])
+        # une configuration de la v0.10.0, sans orientation, ne la change pas
+        s.profile(landscape)["settings"].pop("orientation")
+        _, turned = s.load_profile(landscape)
+        self.assertFalse(turned)
+        self.assertEqual(s.settings["orientation"], "portrait_right")
 
     def test_saved_profile_is_isolated_from_later_edits(self):
         s = self.store
@@ -134,6 +155,21 @@ class ProfileApiTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(r.json()["profile_missing"], 1)
                 self.assertTrue(r.json()["profiles"][0]["current"])
                 self.assertEqual([b["key_code"] for b in r.json()["bindings"]], [2])
+
+                # rappel d'une configuration portrait : la TV montre la mire
+                engine.store.update_settings({"orientation": "portrait_left"})
+                r = await c.post("/api/profiles", json={"name": "Debout"})
+                debout = next(x for x in r.json()["profiles"] if x["name"] == "Debout")
+                self.assertEqual(debout["orientation"], "portrait_left")
+                await c.post(f"/api/profiles/{prof['id']}/load")
+                self.assertEqual(engine.store.settings["orientation"], "landscape")
+                r = await c.post(f"/api/profiles/{debout['id']}/load")
+                self.assertEqual(r.status_code, 200)
+                self.assertTrue(engine.awaiting_confirmation)
+                await c.post("/api/orientation/confirm")
+                engine.rotator.sync([], 0)          # rien à convertir dans ce test
+                engine.store.update_settings({"orientation": "landscape"})
+                await c.delete(f"/api/profiles/{debout['id']}")
 
                 r = await c.post("/api/profiles", json={"name": ""})
                 self.assertEqual(r.status_code, 400)

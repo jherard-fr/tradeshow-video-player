@@ -775,11 +775,17 @@ class Engine:
         if self.mode in ("standalone", "idle", "confirm", "preparing"):
             await self._run(self._go_standalone())
 
-    async def profile_loaded(self):
+    async def profile_loaded(self, turned: bool = False):
         """Après le rappel d'une configuration : ce qui passait peut ne plus
-        exister, on repart de la boucle stand alone (ou de l'écran d'attente)."""
+        exister, on repart de la boucle stand alone (ou de l'écran d'attente).
+        Changement de sens : même chemin que depuis les réglages (mire en
+        portrait ; les copies pivotées déjà faites sont reprises telles quelles)."""
         self.wifi_card()
         self.muted = False
+        if turned:
+            await self.apply_orientation()
+            self.notify()
+            return
         if self.image_key is not None:
             await self._image_off()
         await self._run(self._go_standalone())

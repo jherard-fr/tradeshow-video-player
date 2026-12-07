@@ -17,7 +17,7 @@ Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player
 - A **stand-alone video** starts at power-up and loops forever, with a fade to black between repeats.
 - Each **remote button** can launch a video. When it ends, the last frame is held briefly, then the player fades back to the stand-alone loop.
 - A button can show a **picture from the USB key while it is held**.
-- **Saved setups**: store the stand-alone video, the button assignments and the playback settings under a name of your choice, and recall them from a list (one per trade show, for example). Screen orientation and hardware settings stay as they are.
+- **Saved setups**: store the stand-alone video, the button assignments, the playback settings and the screen orientation under a name of your choice, and recall them from a list (one per trade show, for example). If the direction changes, the TV shows the test screen to confirm; videos already prepared for portrait are reused without a new conversion. Hardware settings stay as they are.
 - **Sound from the remote**: volume up, volume down and mute, without opening the interface. Pause and back to loop too.
 - Adjustable fade duration and end hold; mute globally or per video.
 - Web administration (English and French), from a phone over the player's own **Wi-Fi hotspot** (scan the QR code shown on the TV, or browse to http://10.42.0.1), or from **any device on your local network** when the player is plugged in with an **Ethernet cable**.
@@ -220,7 +220,7 @@ Prepared from a computer with Python 3 and Git (the commands below were used on 
    `git clone https://github.com/jherard-fr/tradeshow-video-player.git`
    then `cd tradeshow-video-player`.
 2. Create an SSH key for maintenance if you do not have one: `ssh-keygen -t ed25519 -f $HOME/.ssh/c3vp_pi`
-3. Generate the files: `python tools/prepare_sd.py files card --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.10.0`
+3. Generate the files: `python tools/prepare_sd.py files card --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.10.1`
 4. Write **Raspberry Pi OS Lite (64-bit)** with the Raspberry Pi Imager command line (as administrator on Windows):
    `rpi-imager-cli.cmd --cloudinit-userdata card\user-data --cloudinit-networkconfig card\network-config image.img.xz \\.\PhysicalDriveN`
    Check the drive number carefully: the whole drive is erased.

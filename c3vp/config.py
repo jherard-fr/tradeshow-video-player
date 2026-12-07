@@ -62,10 +62,10 @@ DEFAULT_STATE = {
     "profiles": [],       # configurations enregistrées sous un nom (voir PROFILE_SETTINGS)
 }
 
-# Réglages repris par une configuration enregistrée. L'orientation et les
-# réglages matériels tiennent à l'installation, pas au contenu diffusé.
+# Réglages repris par une configuration enregistrée. Les réglages matériels
+# tiennent au Pi et à la TV branchée, pas au contenu diffusé.
 PROFILE_SETTINGS = ("fade_s", "end_pause_s", "mute_all", "volume", "same_button_restarts",
-                    "image_mode", "image_pauses_video")
+                    "image_mode", "image_pauses_video", "orientation")
 PROFILE_MAX = 30
 PROFILE_NAME_MAX = 60
 
@@ -238,8 +238,10 @@ class Store:
             self.save()
             return entry
 
-    def load_profile(self, profile_id: str) -> dict:
-        """Remplace stand alone, boutons et réglages de lecture, en une écriture."""
+    def load_profile(self, profile_id: str) -> tuple[dict, bool]:
+        """Remplace stand alone, boutons, réglages de lecture et orientation, en
+        une écriture. Rend aussi vrai si l'orientation a changé : un passage en
+        portrait attend alors la validation de la mire, comme depuis les réglages."""
         with self._lock:
             p = self.profile(profile_id)
             if not p:
@@ -248,9 +250,12 @@ class Store:
                                           if k in PROFILE_SETTINGS})
             self.data["standalone"] = copy.deepcopy(p.get("standalone"))
             self.data["bindings"] = copy.deepcopy(p.get("bindings") or [])
+            turned = settings.get("orientation", self.settings["orientation"]) != self.settings["orientation"]
             self.settings.update(settings)
+            if turned:
+                self.settings["orientation_confirmed"] = self.settings["orientation"] == "landscape"
             self.save()
-            return p
+            return p, turned
 
     def delete_profile(self, profile_id: str) -> bool:
         with self._lock:
