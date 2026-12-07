@@ -1,0 +1,12 @@
+# Mises à jour mensuelles des actions GitHub épinglées par SHA (une seule PR groupée)
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    cooldown:
+      default-days: 7   # laisse 7 jours avant de proposer une version toute neuve
+    groups:
+      github-actions:
+        patterns: ["*"]
