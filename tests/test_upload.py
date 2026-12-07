@@ -91,6 +91,59 @@ class NoKeyEngineTest(unittest.IsolatedAsyncioTestCase):
             await engine.player.stop()
 
 
+class NoKeyPortraitTest(unittest.IsolatedAsyncioTestCase):
+    """Sans clé, écran en portrait : la vidéo de la carte est préparée sur
+    la carte, puis c'est sa copie pivotée qui passe en boucle."""
+
+    async def test_card_video_is_prepared_and_played_turned(self):
+        from c3vp import rotator
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
+            base = Path(td)
+            store = Store(base / "state.json")
+            store.settings.update(fade_s=0.0, orientation="portrait_right", orientation_confirmed=True)
+            player = FakePlayer(fake_duration=30)
+            engine = Engine(store, player, base / "absente")
+            engine.usb = False
+            (engine.sd_root / "boucle.mp4").write_bytes(b"x")
+            store.set_standalone("sd:boucle.mp4")
+            produced = []
+
+            async def produce(src, dst, turn, info):
+                produced.append(dst)
+                dst.write_bytes(b"copie")
+
+            engine.rotator._produce = produce
+            patches = (mock.patch("c3vp.engine.ROTATION_CHECK_S", 0.05),
+                       mock.patch("c3vp.system.lan_address", mock.AsyncMock(return_value=None)),
+                       mock.patch("c3vp.system.wifi_client", mock.AsyncMock(return_value=False)),
+                       mock.patch("c3vp.rotator.RESERVE", 0),
+                       mock.patch("c3vp.rotator.inspect",
+                                  return_value={"width": 1080, "height": 1920, "duration": 10.0}),
+                       mock.patch.object(rotator.KeyWriter, "_unit", mock.AsyncMock(return_value=True)),
+                       mock.patch("c3vp.engine.STAMP_DIR", base / "stamped"),
+                       mock.patch("c3vp.engine.OVERLAY_DIR", base / "ov"))
+            for p in patches:
+                p.start()
+            try:
+                await engine.start()
+                loop = asyncio.get_running_loop()
+                end = loop.time() + 10
+                while not (engine.mode == "standalone" and player.current
+                           and player.current.endswith(".mp4") and produced
+                           and Path(player.current) == produced[0]) and loop.time() < end:
+                    await asyncio.sleep(0.02)
+                self.assertEqual(len(produced), 1)
+                self.assertEqual(produced[0].parent, base / "rotated")        # sur la carte
+                self.assertEqual(engine.mode, "standalone")
+                self.assertEqual(Path(player.current), produced[0])           # la copie pivotée
+                rotator.KeyWriter._unit.assert_not_called()                   # clé jamais ouverte
+                await engine.stop()
+                await player.stop()
+            finally:
+                for p in patches:
+                    p.stop()
+
+
 @unittest.skipUnless(HAVE_HTTPX, "httpx absent")
 class UploadApiTest(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
@@ -103,6 +156,12 @@ class UploadApiTest(unittest.IsolatedAsyncioTestCase):
             patcher = mock.patch.object(media, name, value)
             patcher.start()
             self.addCleanup(patcher.stop)
+        # Place sur la carte simulée : l'autotest du Pi tourne dans /tmp, un
+        # disque en mémoire plus petit que la réserve exigée avant un envoi
+        roomy = {"total": 32 << 30, "used": 2 << 30, "free": 30 << 30}
+        patcher = mock.patch("c3vp.web.system.storage", return_value=roomy)
+        patcher.start()
+        self.addCleanup(patcher.stop)
         self.store = Store(td / "state.json")
         self.engine = Engine(self.store, FakePlayer(), td / "absente")
         self.engine.usb = False

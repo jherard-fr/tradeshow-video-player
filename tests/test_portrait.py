@@ -170,6 +170,39 @@ class ConverterTest(unittest.TestCase):
             (key / "a.mp4").write_bytes(b"autre contenu")
             self.assertIsNone(other.ready("a.mp4", key / "a.mp4", RIGHT))
 
+    def test_copies_of_card_videos_stay_on_the_card(self):
+        """Clé branchée : la copie d'une vidéo de la clé va sur la clé, celle
+        d'une vidéo envoyée sur la carte reste sur la carte."""
+        with tempfile.TemporaryDirectory() as td:
+            key, card = Path(td) / "usb", Path(td) / "media"
+            key.mkdir()
+            card.mkdir()
+            (key / "a.mp4").write_bytes(b"cle")
+            (card / "b.mp4").write_bytes(b"carte")
+            job = rotator.Rotator(Path(td) / "rotated", root=key)
+            written = []
+
+            async def produce(src, dst, turn, info):
+                written.append((src.name, dst))
+                dst.write_bytes(b"copie")
+
+            job._produce = produce
+            info = {"width": 1080, "height": 1920, "duration": 5.0}
+            wanted = [("sd:b.mp4", card / "b.mp4"), ("a.mp4", key / "a.mp4")]
+            with mock.patch("c3vp.rotator.inspect", return_value=info),                     mock.patch("c3vp.rotator.RESERVE", 0),                     mock.patch.object(rotator.KeyWriter, "_unit", mock.AsyncMock(return_value=True)):
+                async def run():
+                    job.sync(wanted, RIGHT)
+                    await job._task
+                asyncio.run(run())
+            where = {name: dst.parent for name, dst in written}
+            self.assertEqual(where, {"b.mp4": job.out_dir, "a.mp4": key / ".c3vp-portrait"})
+            self.assertEqual(job.pending(), [])
+            for rel, full in wanted:
+                self.assertIsNotNone(job.ready(rel, full, RIGHT), rel)
+            # Clé retirée : la copie de la vidéo de la carte reste disponible
+            alone = rotator.Rotator(Path(td) / "rotated", root=Path(td) / "absente")
+            self.assertEqual(alone.ready("sd:b.mp4", card / "b.mp4", RIGHT).parent, job.out_dir)
+
     @unittest.skipUnless(os.name == "posix", "liens symboliques")
     def test_links_planted_on_the_key_are_not_followed(self):
         with tempfile.TemporaryDirectory() as td:
