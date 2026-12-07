@@ -2,7 +2,7 @@
 
 *[Version française](README.fr.md)*
 
-A self-contained video player for trade shows, shop windows, receptions and exhibitions: a Raspberry Pi plugged into a TV over HDMI, driven by a remote, set up from a phone. No cloud, no account, no subscription, and **nothing on screen but your content**.
+A self-contained video player for trade shows, museums, lobbies, exhibitions and shop windows: a Raspberry Pi plugged into a TV over HDMI, driven by a remote, set up from a phone. No cloud, no account, no subscription, and **nothing on screen but your content**.
 
 Designed and built by [Crystal Trois](https://crystal-trois.com) - [video-player.crystal-trois.com](https://video-player.crystal-trois.com)
 
