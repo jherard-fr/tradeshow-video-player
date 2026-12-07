@@ -214,12 +214,30 @@ def _version_of(release_dir: Path) -> str:
     return m.group(1)
 
 
+def failure_detail(output: str, size: int = 800) -> str:
+    """Ce qui explique un échec : pour des tests unitaires, le premier test en
+    échec (bloc FAIL/ERROR) et le bilan, et non la fin de la sortie, souvent
+    occupée par des avertissements sans rapport."""
+    out = output.strip()
+    start = re.search(r"^={20,}\n(?:FAIL|ERROR): ", out, re.M)
+    if not start:
+        return out[-size:]
+    block = out[start.start():]
+    skip = block.index("\n") + 1          # au-delà de la ligne de « = » du bloc
+    nxt = re.search(r"^(?:={20,}$|-{20,}\nRan )", block[skip:], re.M)
+    first = block[:skip + nxt.start()].strip() if nxt else block
+    summary = re.search(r"^(?:FAILED \(.*\))$", out, re.M)
+    if len(first) > size:
+        first = first[:size // 3] + "\n[...]\n" + first[-(size - size // 3):]
+    return first + (f"\n{summary.group(0)}" if summary else "")
+
+
 def _run(cmd: list[str], cwd: Path | None = None, timeout: int = 600, as_user: bool = False):
     if as_user and os.geteuid() == 0 and shutil.which("runuser"):
         cmd = ["runuser", "-u", SERVICE_USER, "--"] + cmd
     p = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=timeout)
     if p.returncode != 0:
-        tail = (p.stdout + p.stderr).strip()[-800:]
+        tail = failure_detail(p.stdout + p.stderr)
         raise RuntimeError(f"{' '.join(cmd[:4])} a échoué : {tail}")
     return p.stdout
 

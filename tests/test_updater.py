@@ -38,6 +38,24 @@ class NotesTest(unittest.TestCase):
                          "Version 0.3.0\nC\n\nVersion 0.2.5\nB")
 
 
+class FailureDetailTest(unittest.TestCase):
+    def test_failing_test_shown_rather_than_trailing_warnings(self):
+        out = ("..F.\n" + "=" * 70 + "\nFAIL: test_x (tests.test_a.T.test_x)\n" + "-" * 70 +
+               "\nTraceback (most recent call last):\nAssertionError: 1 != 2\n\n" + "=" * 70 +
+               "\nERROR: test_y (tests.test_a.T.test_y)\n" + "-" * 70 + "\nBoom\n\n" + "-" * 70 +
+               "\nRan 4 tests in 1.0s\n\nFAILED (failures=1, errors=1)\n" +
+               "RuntimeWarning: coroutine never awaited\n" * 40)
+        detail = updater.failure_detail(out)
+        self.assertIn("FAIL: test_x", detail)
+        self.assertIn("AssertionError: 1 != 2", detail)
+        self.assertNotIn("test_y", detail)
+        self.assertNotIn("RuntimeWarning", detail)
+        self.assertTrue(detail.endswith("FAILED (failures=1, errors=1)"))
+
+    def test_other_commands_keep_the_end(self):
+        self.assertEqual(updater.failure_detail("a" * 900 + "fin"), ("a" * 900 + "fin")[-800:])
+
+
 class VersionTest(unittest.TestCase):
     def test_parse(self):
         self.assertEqual(updater.parse_version("v1.2.10"), (1, 2, 10))

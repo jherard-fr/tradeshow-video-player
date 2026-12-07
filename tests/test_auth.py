@@ -55,7 +55,10 @@ class AuthWebTest(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual((await c.get("/api/state", headers={"Origin": "http://evil.example"})).status_code, 200)
                 m = (await c.get("/api/monitor")).json()
                 self.assertEqual(set(m), {"cpu", "temp", "warm", "card", "key"})
-                self.assertGreater(m["card"]["total"], m["card"]["free"])
+                # Pas « total > libre » : l'autotest du Pi tourne dans /tmp, un
+                # disque en mémoire qui peut être entièrement vide
+                self.assertGreater(m["card"]["total"], 0)
+                self.assertGreaterEqual(m["card"]["total"], m["card"]["free"])
                 r = await c.post("/api/auth/login", content=b'{"password": "' + b"x" * 70000 + b'"}')
                 self.assertEqual(r.status_code, 413)
 
