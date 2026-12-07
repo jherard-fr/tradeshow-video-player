@@ -43,12 +43,14 @@ class SdSourceTest(unittest.TestCase):
             self.assertIsNone(media.resolve(rel, self.usb, self.sd), rel)
 
     def test_scan_lists_both_sources_without_partial_uploads(self):
-        found = media.scan(self.usb, self.sd)["videos"]
+        with mock.patch.object(media, "usb_mounted", return_value=True):   # pas un vrai montage
+            found = media.scan(self.usb, self.sd)["videos"]
         self.assertEqual([(v["path"], v["source"]) for v in found],
                          [("sd:carte.mp4", "sd"), ("cle.mp4", "usb")])
 
     def test_scan_without_key_keeps_the_card(self):
-        found = media.scan(Path(self.tmp.name) / "absente", self.sd)["videos"]
+        with mock.patch.object(media, "usb_mounted", return_value=False):
+            found = media.scan(self.usb, self.sd)["videos"]
         self.assertEqual([v["path"] for v in found], ["sd:carte.mp4"])
 
 
@@ -96,6 +98,11 @@ class UploadApiTest(unittest.IsolatedAsyncioTestCase):
         from c3vp.web import create_app
         self.tmp = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         td = Path(self.tmp.name)
+        # Vignettes et analyses dans le dossier d'essai, jamais dans /var/lib/c3vp
+        for name, value in (("THUMB_DIR", td / "thumbs"), ("PROBE_CACHE", td / "probe-cache.json")):
+            patcher = mock.patch.object(media, name, value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
         self.store = Store(td / "state.json")
         self.engine = Engine(self.store, FakePlayer(), td / "absente")
         self.engine.usb = False
