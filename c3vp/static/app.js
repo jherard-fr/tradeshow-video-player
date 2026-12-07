@@ -370,8 +370,8 @@ function renderProfiles() {
     if (p.standalone) parts.push(t("stand alone : {file}", { file: base(p.standalone) }));
     if (p.orientation && p.orientation !== "landscape") parts.push(t("portrait"));
     if (p.saved_at) parts.push(new Date(p.saved_at * 1000).toLocaleDateString(LANG === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "short", year: "numeric" }));
-    return `<div class="li"><div><b>${esc(p.name)}</b><small>${esc(parts.join(" - "))}</small></div>
-      <div class="row">${p.current ? `<span class="state on">${t("En cours")}</span>` : `<button class="btn btn--sm btn--primary" data-profile-load="${esc(p.id)}">${t("Rappeler")}</button>`}
+    return `<div class="li li--profile"><div><b>${esc(p.name)}</b><small>${esc(parts.join(" - "))}</small></div>
+      <div class="row profile-acts">${p.current ? `<span class="state on">${t("En cours")}</span>` : `<button class="btn btn--sm btn--primary" data-profile-load="${esc(p.id)}">${t("Rappeler")}</button>`}
       <button class="icon-btn" data-profile-del="${esc(p.id)}" title="${t("Supprimer la configuration")}" aria-label="${t("Supprimer la configuration")}">${ICON.trash}</button></div></div>`;
   }).join("") : `<div class="muted">${t("Aucune configuration enregistrée.")}</div>`;
 }

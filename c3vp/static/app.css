@@ -200,6 +200,9 @@ input[type=range]::-moz-range-thumb{width:24px;height:24px;border:0;border-radiu
 .list:empty{display:none}
 .li{display:flex;justify-content:space-between;align-items:center;gap:10px}
 .li small{display:block;color:var(--mist);font-size:12px}
+.li--profile>div:first-child{min-width:0}
+.li--profile small{overflow-wrap:anywhere}
+.profile-acts{flex-wrap:nowrap;align-items:center;flex-shrink:0}
 .state{font:500 10.5px var(--font-mono);letter-spacing:.1em;text-transform:uppercase;color:var(--graphite)}
 .state.on{color:var(--emerald)}
 details.advanced{margin-top:30px}
