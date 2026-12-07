@@ -81,6 +81,16 @@
       <button class="chip-btn" data-assign="home"><svg viewBox="0 0 24 24"><path d="M4 11.5 12 5l8 6.5V20a1 1 0 0 1-1 1h-5v-6h-4v6H5a1 1 0 0 1-1-1z"/></svg>Affecter le retour stand alone</button>
     </div>
     <div class="bindings" id="bindings"></div>
+
+    <div class="section-head">
+      <h2>Configurations enregistrées</h2>
+      <p class="muted">La vidéo stand alone, les boutons et les réglages de lecture, sous un nom à rappeler plus tard. L'orientation de l'écran n'en fait pas partie.</p>
+    </div>
+    <form class="card form profile-form" id="profileForm" novalidate>
+      <label class="field"><span>Nom de la configuration</span><input type="text" id="profileName" maxlength="60" autocomplete="off" placeholder="Par exemple : salon de Lyon"></label>
+      <button class="btn btn--primary" type="submit">Enregistrer le réglage en cours</button>
+    </form>
+    <article class="card list" id="profiles"></article>
   </section>
 
   <!-- ===================== CLÉ USB ===================== -->

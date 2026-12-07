@@ -138,6 +138,7 @@ function renderAll() {
   renderPads();
   renderStandalone();
   renderBindings();
+  renderProfiles();
   renderFiles();
   renderSettings();
   renderInputs();
@@ -357,6 +358,55 @@ $("#bindings").addEventListener("click", async (e) => {
     } else if (mute) {
       const b = S.bindings.find((x) => x.key_code === +mute.dataset.mute);
       setState(await api("PATCH", "/api/bindings/" + b.key_code, { mute: !b.mute }));
+    }
+  } catch (er) { toast(er.message, "err"); }
+});
+
+/* ---------- configurations enregistrées ---------- */
+function renderProfiles() {
+  const list = S.profiles || [];
+  $("#profiles").innerHTML = list.length ? list.map((p) => {
+    const parts = [t("{n} bouton(s)", { n: p.buttons })];
+    if (p.standalone) parts.push(t("stand alone : {file}", { file: base(p.standalone) }));
+    if (p.saved_at) parts.push(new Date(p.saved_at * 1000).toLocaleDateString(LANG === "en" ? "en-GB" : "fr-FR", { day: "numeric", month: "short", year: "numeric" }));
+    return `<div class="li"><div><b>${esc(p.name)}</b><small>${esc(parts.join(" - "))}</small></div>
+      <div class="row">${p.current ? `<span class="state on">${t("En cours")}</span>` : `<button class="btn btn--sm btn--primary" data-profile-load="${esc(p.id)}">${t("Rappeler")}</button>`}
+      <button class="icon-btn" data-profile-del="${esc(p.id)}" title="${t("Supprimer la configuration")}" aria-label="${t("Supprimer la configuration")}">${ICON.trash}</button></div></div>`;
+  }).join("") : `<div class="muted">${t("Aucune configuration enregistrée.")}</div>`;
+}
+
+$("#profileForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const name = $("#profileName").value.trim();
+  if (!name) { toast(t("Donnez un nom à la configuration"), "err"); return; }
+  const same = (S.profiles || []).find((p) => p.name.toLowerCase() === name.toLowerCase());
+  if (same && !confirm(t("Remplacer la configuration {name} par le réglage en cours ?", { name: same.name }))) return;
+  try {
+    setState(await api("POST", "/api/profiles", { name }));
+    $("#profileName").value = "";
+    toast(t("Configuration enregistrée"), "ok");
+  } catch (er) { toast(er.message, "err"); }
+});
+
+$("#profiles").addEventListener("click", async (e) => {
+  const load = e.target.closest("[data-profile-load]"), del = e.target.closest("[data-profile-del]");
+  const id = load ? load.dataset.profileLoad : del ? del.dataset.profileDel : null;
+  const p = (S.profiles || []).find((x) => x.id === id);
+  if (!p) return;
+  try {
+    if (load) {
+      const saved = (S.profiles || []).some((x) => x.current);
+      const msg = saved ? t("Rappeler la configuration {name} ? La stand alone, les boutons et les réglages de lecture seront remplacés.", { name: p.name })
+        : t("Rappeler la configuration {name} ? Le réglage en cours n'est enregistré dans aucune configuration et sera perdu.", { name: p.name });
+      if (!confirm(msg)) return;
+      const s = await api("POST", `/api/profiles/${encodeURIComponent(p.id)}/load`);
+      setState(s);
+      if (s.profile_missing) toast(t("Configuration rappelée : {n} fichier(s) absent(s) de la clé", { n: s.profile_missing }), "err");
+      else toast(t("Configuration rappelée"), "ok");
+    } else if (del) {
+      if (!confirm(t("Supprimer la configuration {name} ?", { name: p.name }))) return;
+      setState(await api("DELETE", `/api/profiles/${encodeURIComponent(p.id)}`));
+      toast(t("Configuration supprimée"), "ok");
     }
   } catch (er) { toast(er.message, "err"); }
 });

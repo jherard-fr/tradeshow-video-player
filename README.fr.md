@@ -13,6 +13,7 @@ Une réalisation de [Crystal Trois](https://crystal-trois.com) - [video-player.c
 - Une **vidéo stand alone** démarre à l'allumage et tourne en boucle à l'infini, avec un fondu au noir entre deux répétitions.
 - Chaque **bouton de la télécommande** peut lancer une vidéo. À la fin, courte pause sur la dernière image, puis fondu et retour à la boucle.
 - Un bouton peut afficher une **image de la clé USB tant qu'il est enfoncé**.
+- **Configurations enregistrées** : la vidéo stand alone, les affectations des boutons et les réglages de lecture, sous le nom de votre choix, à rappeler depuis une liste (une par salon, par exemple). L'orientation de l'écran et les réglages matériels ne changent pas.
 - **Son réglable à la télécommande** : volume plus, volume moins et son coupé, sans passer par l'interface. Pause et retour à la boucle aussi.
 - Durée du fondu et pause de fin réglables ; son coupé global ou par vidéo.
 - **[Écran en portrait](#écran-en-portrait)** : les vidéos et les images se copient telles quelles, le lecteur les pivote lui-même.
@@ -217,7 +218,7 @@ Préparée depuis un ordinateur avec Python 3 et Git (commandes utilisées sous 
    `git clone https://github.com/jherard-fr/tradeshow-video-player.git`
    puis `cd tradeshow-video-player`.
 2. Créer au besoin une clé SSH de maintenance : `ssh-keygen -t ed25519 -f $HOME/.ssh/c3vp_pi`
-3. Générer les fichiers : `python tools/prepare_sd.py files carte --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.9.1`
+3. Générer les fichiers : `python tools/prepare_sd.py files carte --pubkey $HOME/.ssh/c3vp_pi.pub --ref v0.10.0`
 4. Écrire **Raspberry Pi OS Lite (64-bit)** avec Raspberry Pi Imager en ligne de commande (administrateur sous Windows) :
    `rpi-imager-cli.cmd --cloudinit-userdata carte\user-data --cloudinit-networkconfig carte\network-config image.img.xz \\.\PhysicalDriveN`
    Vérifier soigneusement le numéro du disque : il est entièrement effacé.
@@ -294,7 +295,7 @@ Elle sert à administrer le lecteur par le réseau câblé. Elle est écrite au 
 | Onglet | Usage |
 |---|---|
 | **En direct** | Lecture en cours, pause, retour à la boucle, **télécommande virtuelle**, vidéo stand alone (avec un bouton pour la retirer) |
-| **Boutons** | Affectations : libellé, son coupé, retrait ; boutons pause et retour ; **fiche A4 à imprimer** (ou à enregistrer en PDF) avec miniature, titre et bouton de chaque affectation, et le dessin de la télécommande Boxput |
+| **Boutons** | Affectations : libellé, son coupé, retrait ; boutons pause et retour ; **fiche A4 à imprimer** (ou à enregistrer en PDF) avec miniature, titre et bouton de chaque affectation, et le dessin de la télécommande Boxput ; **configurations enregistrées** pour garder le réglage en cours sous un nom et le rappeler |
 | **Clé USB** | Relire la clé (les nouveaux fichiers sont signalés), choisir la vidéo stand alone, affecter |
 | **Réglages** | Fondu, pause de fin, volume, mode image, Bluetooth, Wi-Fi, mot de passe d'administration, mises à jour, réglages avancés et diagnostic, redémarrage et extinction. En tête de page : charge du processeur, température et occupation de la clé USB et de la carte SD. |
 | **À propos** | Présentation du projet |

@@ -200,7 +200,18 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
                       "label": media.usb_label(engine.root) if engine.usb else None},
             "remotes": remotes.describe() if remotes else [],
             "remote_support": bool(remotes and remotes.available),
+            "profiles": profile_list(),
         }
+
+    def profile_list() -> list[dict]:
+        current = store.snapshot()
+        return [{"id": p["id"], "name": p["name"], "saved_at": p.get("saved_at"),
+                 "videos": sum(1 for b in p.get("bindings") or [] if b.get("action") == "video"),
+                 "images": sum(1 for b in p.get("bindings") or [] if b.get("action") == "image"),
+                 "buttons": len(p.get("bindings") or []),
+                 "standalone": (p.get("standalone") or {}).get("path"),
+                 "current": all(p.get(k) == current[k] for k in current)}
+                for p in store.profiles]
 
     async def body(request: Request) -> dict:
         received = bytearray()
@@ -464,6 +475,41 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
                 engine.muted = False
             await engine.apply_volume()
         engine.notify()
+        return full_state()
+
+    # ---------- configurations enregistrées ----------
+    @app.post("/api/profiles")
+    async def save_profile(request: Request):
+        d = await body(request)
+        try:
+            store.save_profile(d.get("name"))
+        except ValueError as e:
+            raise HTTPException(400, str(e))
+        return full_state()
+
+    @app.post("/api/profiles/{profile_id}/load")
+    async def load_profile(profile_id: str):
+        try:
+            p = store.load_profile(profile_id)
+        except LookupError as e:
+            raise HTTPException(404, str(e))
+        await engine.profile_loaded()
+        state = full_state()
+        # Fichiers de la configuration absents de la clé lue : signalés, pas bloquants
+        files = {b["target"] for b in store.bindings if b.get("target")}
+        if (p.get("standalone") or {}).get("path"):
+            files.add(p["standalone"]["path"])
+        if not engine.usb:
+            state["profile_missing"] = len(files)
+        elif scan_state["at"] is not None:
+            present = {i["path"] for i in scan_state["videos"] + scan_state["images"]}
+            state["profile_missing"] = len(files - present)
+        return state
+
+    @app.delete("/api/profiles/{profile_id}")
+    async def delete_profile(profile_id: str):
+        if not store.delete_profile(profile_id):
+            raise HTTPException(404, "Configuration inconnue")
         return full_state()
 
     @app.post("/api/orientation/confirm")

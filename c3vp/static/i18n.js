@@ -304,7 +304,27 @@ const I18N = /*JSON*/{
   "Aucune vidéo n'est préparée avant votre confirmation.": "No video is prepared before you confirm.",
   "Oui, elle est à l'endroit": "Yes, it is upright",
   "Non, essayer l'autre sens": "No, try the other direction",
-  "Sens à confirmer": "Direction to confirm"
+  "Sens à confirmer": "Direction to confirm",
+  "Configurations enregistrées": "Saved setups",
+  "La vidéo stand alone, les boutons et les réglages de lecture, sous un nom à rappeler plus tard. L'orientation de l'écran n'en fait pas partie.": "The stand-alone video, the buttons and the playback settings, under a name to recall later. Screen orientation is not included.",
+  "Nom de la configuration": "Setup name",
+  "Par exemple : salon de Lyon": "For example: Lyon trade show",
+  "Enregistrer le réglage en cours": "Save the current setup",
+  "{n} bouton(s)": "{n} button(s)",
+  "stand alone : {file}": "stand-alone: {file}",
+  "En cours": "Current",
+  "Rappeler": "Recall",
+  "Supprimer la configuration": "Delete setup",
+  "Aucune configuration enregistrée.": "No saved setup.",
+  "Donnez un nom à la configuration": "Give the setup a name",
+  "Remplacer la configuration {name} par le réglage en cours ?": "Replace the setup {name} with the current one?",
+  "Configuration enregistrée": "Setup saved",
+  "Rappeler la configuration {name} ? La stand alone, les boutons et les réglages de lecture seront remplacés.": "Recall the setup {name}? The stand-alone video, the buttons and the playback settings will be replaced.",
+  "Rappeler la configuration {name} ? Le réglage en cours n'est enregistré dans aucune configuration et sera perdu.": "Recall the setup {name}? The current setup is not saved in any setup and will be lost.",
+  "Configuration rappelée : {n} fichier(s) absent(s) de la clé": "Setup recalled: {n} file(s) missing from the key",
+  "Configuration rappelée": "Setup recalled",
+  "Supprimer la configuration {name} ?": "Delete the setup {name}?",
+  "Configuration supprimée": "Setup deleted"
  },
  "server": {
   "JSON invalide": "Invalid JSON",
@@ -378,7 +398,12 @@ const I18N = /*JSON*/{
   "Requête refusée : elle vient d'une autre page": "Request refused: it comes from another page",
   "Demande trop volumineuse": "Request too large",
   "numéro de version invalide dans l'archive": "invalid version number in the archive",
-  "Confirmez d'abord le sens de l'écran, ou revenez en paysage": "Confirm the screen direction first, or go back to landscape"
+  "Confirmez d'abord le sens de l'écran, ou revenez en paysage": "Confirm the screen direction first, or go back to landscape",
+  "Nom trop long": "Name too long",
+  "Nom invalide": "Invalid name",
+  "Trop de configurations : supprimez-en une": "Too many setups: delete one",
+  "Configuration inconnue": "Unknown setup",
+  "Donnez un nom à la configuration": "Give the setup a name"
  }
 }/*FIN*/;
 

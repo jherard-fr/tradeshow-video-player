@@ -4,7 +4,9 @@ from __future__ import annotations
 import copy
 import json
 import os
+import secrets
 import sys
+import time
 import tempfile
 import threading
 from pathlib import Path
@@ -57,7 +59,15 @@ DEFAULT_STATE = {
     "standalone": None,   # {"path": "dossier/video.mp4", "mute": False}
     "bindings": [],       # [{"key_code", "key_name", "action", "target", "label", "mute"}]
     "known_files": [],    # fichiers déjà vus lors des relectures précédentes
+    "profiles": [],       # configurations enregistrées sous un nom (voir PROFILE_SETTINGS)
 }
+
+# Réglages repris par une configuration enregistrée. L'orientation et les
+# réglages matériels tiennent à l'installation, pas au contenu diffusé.
+PROFILE_SETTINGS = ("fade_s", "end_pause_s", "mute_all", "volume", "same_button_restarts",
+                    "image_mode", "image_pauses_video")
+PROFILE_MAX = 30
+PROFILE_NAME_MAX = 60
 
 # Actions possibles d'un bouton
 ACTIONS = ("video", "image", "pause", "home")
@@ -188,6 +198,65 @@ class Store:
             before = len(self.bindings)
             self.data["bindings"] = [b for b in self.bindings if b["key_code"] != key_code]
             changed = len(self.bindings) != before
+            if changed:
+                self.save()
+            return changed
+
+    # Configurations enregistrées : copies profondes dans les deux sens, pour
+    # qu'une modification du réglage en cours ne touche jamais une configuration
+    @property
+    def profiles(self) -> list[dict]:
+        return self.data["profiles"]
+
+    def profile(self, profile_id: str) -> dict | None:
+        return next((p for p in self.profiles if p.get("id") == profile_id), None)
+
+    def snapshot(self) -> dict:
+        return {"standalone": copy.deepcopy(self.standalone),
+                "bindings": copy.deepcopy(self.bindings),
+                "settings": {k: self.settings[k] for k in PROFILE_SETTINGS}}
+
+    def save_profile(self, name: str) -> dict:
+        """Enregistre le réglage en cours ; un nom déjà pris est remplacé."""
+        name = " ".join(str(name or "").split())
+        if not name:
+            raise ValueError("Donnez un nom à la configuration")
+        if len(name) > PROFILE_NAME_MAX:
+            raise ValueError("Nom trop long")
+        if any(ord(c) < 32 or ord(c) == 127 for c in name):
+            raise ValueError("Nom invalide")
+        with self._lock:
+            same = next((p for p in self.profiles if p["name"].casefold() == name.casefold()), None)
+            if not same and len(self.profiles) >= PROFILE_MAX:
+                raise ValueError("Trop de configurations : supprimez-en une")
+            entry = {"id": same["id"] if same else secrets.token_hex(4), "name": name,
+                     "saved_at": int(time.time()), **self.snapshot()}
+            if same:
+                self.profiles[self.profiles.index(same)] = entry
+            else:
+                self.profiles.append(entry)
+            self.save()
+            return entry
+
+    def load_profile(self, profile_id: str) -> dict:
+        """Remplace stand alone, boutons et réglages de lecture, en une écriture."""
+        with self._lock:
+            p = self.profile(profile_id)
+            if not p:
+                raise LookupError("Configuration inconnue")
+            settings = validate_settings({k: v for k, v in (p.get("settings") or {}).items()
+                                          if k in PROFILE_SETTINGS})
+            self.data["standalone"] = copy.deepcopy(p.get("standalone"))
+            self.data["bindings"] = copy.deepcopy(p.get("bindings") or [])
+            self.settings.update(settings)
+            self.save()
+            return p
+
+    def delete_profile(self, profile_id: str) -> bool:
+        with self._lock:
+            before = len(self.profiles)
+            self.data["profiles"] = [p for p in self.profiles if p.get("id") != profile_id]
+            changed = len(self.profiles) != before
             if changed:
                 self.save()
             return changed

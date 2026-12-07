@@ -774,3 +774,14 @@ class Engine:
         self.wifi_card()
         if self.mode in ("standalone", "idle", "confirm", "preparing"):
             await self._run(self._go_standalone())
+
+    async def profile_loaded(self):
+        """Après le rappel d'une configuration : ce qui passait peut ne plus
+        exister, on repart de la boucle stand alone (ou de l'écran d'attente)."""
+        self.wifi_card()
+        self.muted = False
+        if self.image_key is not None:
+            await self._image_off()
+        await self._run(self._go_standalone())
+        asyncio.create_task(self.prepare_overlays())
+        self.notify()
