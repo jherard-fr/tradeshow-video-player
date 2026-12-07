@@ -106,6 +106,17 @@
       </div>
       <input type="file" id="uploadInput" multiple accept="video/*,image/*,.mkv,.mov,.ts,.m2ts,.mts,.wmv,.flv,.avi" hidden>
     </div>
+    <article class="card space" id="space">
+      <div class="space__meters">
+        <div class="meter" id="fCard"><div class="meter__top"><span>Carte SD</span><output></output></div><div class="prep__bar"><i></i></div><small class="muted"></small></div>
+        <div class="meter" id="fKey"><div class="meter__top"><span>Clé USB</span><output></output></div><div class="prep__bar"><i></i></div><small class="muted"></small></div>
+      </div>
+      <div class="space__foot"><p class="space__warn" id="spaceWarn" hidden></p><button class="btn btn--sm" id="btnFree"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg><span>Libérer de la place</span></button></div>
+      <div class="free" id="freePanel" hidden>
+        <p class="muted free__tip">Du plus gros au plus petit. Rien n'est supprimé sans votre confirmation, et la suppression est définitive. Les copies portrait du fichier sont supprimées avec lui.</p>
+        <div id="freeList"></div>
+      </div>
+    </article>
     <article class="card uploads" id="uploads" hidden>
       <div class="uploads__head"><b>Envoi vers la carte SD du lecteur</b><small class="muted" id="uploadSpace"></small></div>
       <p class="muted uploads__tip">Gardez cette page ouverte et l'écran allumé. Si la connexion est coupée, l'envoi reprend là où il s'était arrêté.</p>

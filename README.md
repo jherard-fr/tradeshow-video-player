@@ -177,6 +177,18 @@ The USB key is no longer the only way in: videos and pictures can be **sent to t
 
 Portrait copies of videos sent to the card are kept on the card, even when a key is plugged in.
 
+### Free space and deleting files
+
+At the top of the **Files** tab, one gauge per device (**SD card** and **USB key**) shows space used and space free, including the share taken by portrait copies. When space runs low a warning appears, and a transfer that does not fit opens the list below straight away.
+
+**Free up space** lists files from largest to smallest, with their device and their use:
+
+- **Current setup**: the file is the stand-alone video or is used by a button. Deleting it asks for a stronger confirmation, and the buttons concerned are then flagged in red (nothing is removed from the setup).
+- **Used by: …**: the names of the saved setups that use it.
+- **Unused**: no setup on this player uses it. On the key the label reads "not used on this player", as the key may serve another player.
+
+Every deletion is confirmed and final. The file's portrait copies are deleted with it. For a file on the key, the player opens the key for writing only while deleting, then switches it back to read-only.
+
 ## Hardware
 
 | Item | Recommendation |
@@ -345,7 +357,7 @@ You need it to administer the player over the wired network. It is written at th
 |---|---|
 | **Live** | What is playing, pause, back to loop, **virtual remote**, current stand-alone video (with a button to remove it) |
 | **Buttons** | Assignments: label, mute, remove; add pause and back buttons; **printable A4 sheet** (or PDF) with the thumbnail, title and button of each assignment, and a drawing of the Boxput remote; **saved setups** to store the current setup under a name and recall it |
-| **Files** | Files from the USB key and the SD card, re-read them (new files are highlighted), **send files** to the SD card, choose the stand-alone video, assign buttons |
+| **Files** | Files from the USB key and the SD card, re-read them (new files are highlighted), **send files** to the SD card, space gauges and file deletion, choose the stand-alone video, assign buttons |
 | **Settings** | Fade, end hold, volume, picture mode, Bluetooth, Wi-Fi, administration password, updates, advanced settings and diagnostics, restart and shutdown. At the top of the page: processor load, temperature and USB key and SD card usage. |
 | **About** | About the project |
 

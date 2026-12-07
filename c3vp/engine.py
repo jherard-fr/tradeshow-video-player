@@ -781,6 +781,20 @@ class Engine:
             asyncio.create_task(self.prepare_overlays())
         self.notify()
 
+    async def file_removed(self, rel: str):
+        """Fichier supprimé depuis l'interface : s'il passait à l'écran, on
+        revient à la boucle (ou à l'écran d'attente s'il en était la vidéo)."""
+        sa = (self.store.standalone or {}).get("path")
+        shown = self.current == rel or rel == sa
+        if self.image_key is not None:
+            b = self.store.binding_for(self.image_key)
+            shown = shown or bool(b and b.get("target") == rel)
+            if shown:
+                await self._image_off()
+        if shown:
+            await self._run(self._go_standalone())
+        self.notify()
+
     async def reload_standalone_if_current(self):
         """Après changement de la vidéo stand alone : l'appliquer si elle tourne."""
         self.wifi_card()

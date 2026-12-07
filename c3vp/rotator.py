@@ -104,6 +104,20 @@ class KeyWriter:
         except (OSError, asyncio.TimeoutError) as e:
             log.error("remise en lecture seule de la clé impossible : %s", e)
 
+    async def remove(self, paths: list[Path]) -> None:
+        """Efface des fichiers de la clé : écriture ouverte le temps de la
+        suppression, puis refermée. Une préparation en cours garde la main."""
+        if self.opened:
+            raise OSError("préparation en cours sur la clé")
+        self.opened = True
+        try:
+            if not await self._unit("rw"):
+                raise OSError("écriture impossible sur la clé")
+            for p in paths:
+                await asyncio.to_thread(p.unlink, True)
+        finally:
+            await self.close()
+
     def fits(self, need: int) -> bool:
         if need > FAT_LIMIT and self.filesystem() == "vfat":
             return False
@@ -228,6 +242,24 @@ class Rotator:
         folders = ([self.key.folder] if self.key else []) + [self.out_dir]
         return next((d / name for d in folders
                      if not d.is_symlink() and not (d / name).is_symlink() and (d / name).is_file()), None)
+
+    def copies_of(self, rel: str, full: Path) -> list[Path]:
+        """Copies pivotées d'un fichier, dans les deux sens, sur la carte et la clé."""
+        try:
+            names = [output_name(rel, full, turn) for turn in (90, 270)]
+        except OSError:
+            return []
+        folders = ([self.key.folder] if self.key else []) + [self.out_dir]
+        return [d / n for d in folders for n in names if (d / n).is_file() and not (d / n).is_symlink()]
+
+    def copies_size(self) -> dict:
+        """Place prise par les copies pivotées, sur la carte et sur la clé."""
+        def total(folder: Path | None) -> int:
+            try:
+                return sum(p.stat().st_size for p in folder.glob("*.mp4")) if folder and folder.is_dir() else 0
+            except OSError:
+                return 0
+        return {"card": total(self.out_dir), "key": total(self.key.folder if self.key else None)}
 
     def ready(self, rel: str, full: Path, turn: int) -> Path | None:
         try:

@@ -124,7 +124,7 @@ class ProfileApiTest(unittest.IsolatedAsyncioTestCase):
         import httpx
         from c3vp import media
         from c3vp.web import create_app
-        with tempfile.TemporaryDirectory() as td:
+        with tempfile.TemporaryDirectory(ignore_cleanup_errors=True) as td:
             root = Path(td)
             (root / "a.mp4").write_bytes(b"x")
             engine = Engine(Store(root / "state.json"), FakePlayer(), root)
@@ -168,6 +168,7 @@ class ProfileApiTest(unittest.IsolatedAsyncioTestCase):
                 self.assertTrue(engine.awaiting_confirmation)
                 await c.post("/api/orientation/confirm")
                 engine.rotator.sync([], 0)          # rien à convertir dans ce test
+                await engine.rotator.stop()         # ffmpeg rendu avant d'effacer le dossier
                 engine.store.update_settings({"orientation": "landscape"})
                 await c.delete(f"/api/profiles/{debout['id']}")
 

@@ -208,12 +208,14 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
             bindings.append(item)
         idx = binding_index()
         sa = store.standalone
+        used_by = profile_usage()
         def decorate(items):
             out = []
             for i in items:
                 i = dict(i)
                 i["keys"] = [{"code": b["key_code"], "name": b.get("key_name")} for b in idx.get(i["path"], [])]
                 i["standalone"] = bool(sa and sa.get("path") == i["path"])
+                i["profiles"] = used_by.get(i["path"], [])
                 out.append(i)
             return out
         return {
@@ -227,11 +229,28 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
                       "scanned_at": scan_state["at"], "busy": scan_state["busy"],
                       "progress": scan_state["progress"],
                       "label": media.usb_label(engine.root) if engine.usb else None,
-                      "card": system.storage(engine.sd_root), "reserve": RESERVE},
+                      "card": system.storage(engine.sd_root), "reserve": RESERVE,
+                      "key": system.storage(engine.root) if engine.usb else None,
+                      "copies": engine.rotator.copies_size()},
             "remotes": remotes.describe() if remotes else [],
             "remote_support": bool(remotes and remotes.available),
             "profiles": profile_list(),
         }
+
+    def files_of(entry: dict) -> set[str]:
+        """Fichiers d'un réglage : vidéo stand alone et cibles des boutons."""
+        files = {b["target"] for b in entry.get("bindings") or [] if b.get("target")}
+        if (entry.get("standalone") or {}).get("path"):
+            files.add(entry["standalone"]["path"])
+        return files
+
+    def profile_usage() -> dict[str, list[str]]:
+        """Fichier -> noms des configurations enregistrées qui l'utilisent."""
+        usage: dict[str, list[str]] = {}
+        for p in store.profiles:
+            for f in files_of(p):
+                usage.setdefault(f, []).append(p["name"])
+        return usage
 
     def profile_list() -> list[dict]:
         current = store.snapshot()
@@ -506,6 +525,41 @@ def create_app(store: Store, engine: Engine, remotes: RemoteManager | None = Non
         if re.fullmatch(r"[0-9a-f]{16}", uid):
             (upload_dir / f"{uid}.part").unlink(missing_ok=True)
         return {"ok": True}
+
+    # ---------- suppression d'un fichier (carte SD ou clé) ----------
+    @app.post("/api/files/delete")
+    async def delete_file(request: Request):
+        """Rien n'est effacé sans demande : un fichier de la configuration
+        actuelle exige en plus une confirmation explicite (force)."""
+        d = await body(request)
+        path = str(d.get("path") or "")
+        if path not in {i["path"] for i in scan_state["videos"] + scan_state["images"]}:
+            raise HTTPException(404, "Fichier introuvable")
+        full = media.resolve(path, engine.root, engine.sd_root)
+        if not full or not full.is_file():
+            raise HTTPException(404, "Fichier introuvable")
+        if path in files_of(store.data) and not d.get("force"):
+            return JSONResponse({"error": "Fichier utilisé par la configuration actuelle", "in_use": True},
+                                status_code=409)
+        copies = await asyncio.to_thread(engine.rotator.copies_of, path, full)
+        try:
+            if media.is_sd(path):
+                for p in [full] + copies:
+                    await asyncio.to_thread(p.unlink, True)
+            else:
+                if not engine.usb or not engine.rotator.key:
+                    raise HTTPException(409, "Aucune clé USB détectée")
+                on_card = [p for p in copies if engine.rotator.out_dir in p.parents]
+                await engine.rotator.key.remove([full] + [p for p in copies if p not in on_card])
+                for p in on_card:
+                    await asyncio.to_thread(p.unlink, True)
+        except OSError as e:
+            log.error("suppression impossible de %s : %s", path, e)
+            raise HTTPException(500, "Suppression impossible")
+        log.info("fichier supprimé : %s (%d copie(s) pivotée(s))", path, len(copies))
+        await engine.file_removed(path)
+        await do_scan()
+        return full_state()
 
     # ---------- affectations ----------
     @app.post("/api/learn")

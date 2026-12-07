@@ -363,3 +363,21 @@ a.sheet-link{text-decoration:none;white-space:nowrap}
 .upload[data-state="done"] .prep__bar i{background:var(--quartz)}
 .upload[data-state="error"] .prep__bar i{background:var(--danger)}
 .pill--sd{border-color:var(--emerald);color:var(--emerald)}
+
+/* Place sur la carte SD et la clé, suppression de fichiers */
+.space{display:grid;gap:12px;margin:0 0 16px;padding:14px 16px}
+.space__meters{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.space__foot{display:flex;gap:10px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.space__foot .btn{margin-left:auto}
+.space__warn{margin:0;color:var(--warn);font-size:13px}
+.space__warn[data-level="hot"]{color:var(--danger)}
+.free[hidden]{display:none}
+.free__tip{margin:0 0 4px;font-size:13px}
+.free__row{display:grid;grid-template-columns:1fr auto;gap:4px 10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.free__name{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.free__meta{grid-column:1;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:12px;color:var(--mist)}
+.free__row .btn{grid-row:1/span 2;grid-column:2}
+.free__use{color:var(--quartz)}
+.free__use--current{color:var(--warn)}
+
+.meter[hidden]{display:none}

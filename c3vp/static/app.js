@@ -440,6 +440,7 @@ function renderFiles() {
   $("#btnScan").classList.toggle("is-busy", !!m.busy);
   $("#btnScan").disabled = !!m.busy;
   renderUploadSpace();
+  renderSpace();
 
   const pass = (f) => filter === "all" || (filter === "new" ? f.new : !f.keys.length && !f.standalone);
   const card = (f, kind, i) => {
@@ -524,6 +525,7 @@ $("#uploadInput").addEventListener("change", (e) => {
   const free = c ? c.free - (S.media.reserve || 0) : 0;
   if (c && need > free) {
     toast(t("Place insuffisante sur la carte SD : {need} nécessaires, {free} libres", { need: gigabytes(need), free: gigabytes(Math.max(0, free)) }), "err");
+    openFree();
     return;
   }
   $("#uploads").hidden = false;
@@ -561,6 +563,7 @@ async function uploadStart(item, replace) {
     uploadState(item, "error", t("Non envoyé : un fichier porte déjà ce nom"), null);
     return null;
   }
+  if (r.status === 507) openFree();
   if (!r.ok) throw new Error((j && tr(j.error)) || t("Erreur {code}", { code: r.status }));
   item.replace = replace;
   return j;
@@ -610,7 +613,84 @@ async function uploadOne(item) {
   }
 }
 
-function megabytes(n) { return n >= 1e9 ? gigabytes(n) : Math.round(n / 1e6) + " " + t("Mo"); }
+/* ---------- place sur la carte SD et la clé, suppression ---------- */
+const LOW_CARD = 2e9;     // en dessous (réserve déduite), la place manque sur la carte
+const LOW_KEY = 1e9;
+
+function cardFree() { const c = S.media.card; return c ? Math.max(0, c.free - (S.media.reserve || 0)) : 0; }
+
+function renderSpace() {
+  const m = S.media, copies = m.copies || {};
+  const withCopies = (id, n) => {
+    if (!n) return;
+    const small = $(id + " small");
+    small.textContent += " - " + t("dont {size} de copies portrait", { size: megabytes(n) });
+  };
+  renderStorage("#fCard", m.card, t("indisponible"));
+  withCopies("#fCard", copies.card);
+  $("#fKey").hidden = !m.key;
+  if (m.key) { renderStorage("#fKey", m.key, ""); withCopies("#fKey", copies.key); }
+  const lowCard = m.card && m.card.total && cardFree() < LOW_CARD;
+  const lowKey = m.key && m.key.total && m.key.free < LOW_KEY;
+  const warn = $("#spaceWarn");
+  warn.hidden = !(lowCard || lowKey);
+  warn.dataset.level = (lowCard && cardFree() < 5e8) ? "hot" : "";
+  warn.textContent = lowCard && lowKey ? t("Place presque épuisée sur la carte SD et la clé USB.")
+    : lowCard ? t("Place presque épuisée sur la carte SD : {free} disponibles pour de nouveaux fichiers.", { free: gigabytes(cardFree()) })
+    : t("Place presque épuisée sur la clé USB.");
+  if (!$("#freePanel").hidden) renderFreeList();
+}
+
+function usageOf(f) {
+  if (f.standalone || f.keys.length) return { current: true, text: t("Configuration actuelle") };
+  if (f.profiles && f.profiles.length) return { text: t("Utilisé par : {names}", { names: f.profiles.join(", ") }) };
+  return { text: f.source === "sd" ? t("Inutilisé") : t("Non utilisé sur ce lecteur") };
+}
+
+function renderFreeList() {
+  const all = [...S.media.videos, ...S.media.images].sort((a, b) => b.size - a.size);
+  $("#freeList").innerHTML = all.length ? all.map((f) => {
+    const u = usageOf(f);
+    return `<div class="free__row"><span class="free__name">${esc(f.name)}</span>
+      <button class="btn btn--sm" data-del="${esc(f.path)}" title="${esc(t("Supprimer"))}">${ICON.trash}<span>${t("Supprimer")}</span></button>
+      <span class="free__meta"><span class="pill ${f.source === "sd" ? "pill--sd" : ""}">${f.source === "sd" ? t("Carte SD") : t("Clé USB")}</span>
+        <span>${megabytes(f.size)}</span><span class="free__use${u.current ? " free__use--current" : ""}">${esc(u.text)}</span></span></div>`;
+  }).join("") : `<div class="empty">${t("Aucun fichier.")}</div>`;
+}
+
+function openFree() {
+  $("#freePanel").hidden = false;
+  renderFreeList();
+  $("#space").scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+$("#btnFree").addEventListener("click", () => {
+  if ($("#freePanel").hidden) openFree(); else $("#freePanel").hidden = true;
+});
+
+$("#freeList").addEventListener("click", async (e) => {
+  const b = e.target.closest("[data-del]");
+  if (!b) return;
+  const f = [...S.media.videos, ...S.media.images].find((x) => x.path === b.dataset.del);
+  if (!f) return;
+  const where = f.source === "sd" ? t("la carte SD") : t("la clé USB");
+  const u = usageOf(f);
+  let msg = t("Supprimer définitivement {name} de {where} ?", { name: f.name, where });
+  if (u.current) msg = t("{name} sert à la configuration actuelle (boucle ou bouton). Le supprimer quand même ? Les boutons concernés seront signalés en rouge.", { name: f.name });
+  else if (f.profiles && f.profiles.length) msg += "\n" + t("Ces configurations le signaleront comme absent : {names}.", { names: f.profiles.join(", ") });
+  if (f.source !== "sd") msg += "\n" + t("Il peut servir à un autre lecteur.");
+  if (!confirm(msg)) return;
+  b.disabled = true;
+  try {
+    setState(await api("POST", "/api/files/delete", { path: f.path, force: u.current }));
+    toast(t("{name} supprimé", { name: f.name }), "ok");
+  } catch (er) { toast(er.message, "err"); b.disabled = false; }
+});
+
+function megabytes(n) {
+  if (n >= 1e9) return gigabytes(n);
+  return n >= 1e6 ? Math.round(n / 1e6) + " " + t("Mo") : Math.max(1, Math.round(n / 1e3)) + " " + t("Ko");
+}
 function fmtLeft(s) { return s >= 60 ? t("{m} min", { m: Math.ceil(s / 60) }) : t("{s} s", { s }); }
 
 $("#app").addEventListener("click", async (e) => {

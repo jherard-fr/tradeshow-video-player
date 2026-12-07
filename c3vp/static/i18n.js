@@ -154,6 +154,7 @@ const I18N = /*JSON*/{
   "dont {n} nouveaux fichiers": "including {n} new files",
   "i/s": "fps",
   "Mo": "MB",
+  "Ko": "KB",
   "Nouveau": "New",
   "Aucune nouvelle vidéo depuis la dernière lecture.": "No new video since the last read.",
   "Aucune nouvelle image depuis la dernière lecture.": "No new picture since the last read.",
@@ -349,7 +350,26 @@ const I18N = /*JSON*/{
   "Connexion au lecteur perdue": "Connection to the player lost",
   "encore {time}": "{time} left",
   "{m} min": "{m} min",
-  "Lecture des fichiers en cours...": "Reading files..."
+  "Lecture des fichiers en cours...": "Reading files...",
+  "Libérer de la place": "Free up space",
+  "Du plus gros au plus petit. Rien n'est supprimé sans votre confirmation, et la suppression est définitive. Les copies portrait du fichier sont supprimées avec lui.": "Largest first. Nothing is deleted without your confirmation, and deletion is final. The file's portrait copies are deleted with it.",
+  "Supprimer": "Delete",
+  "la carte SD": "the SD card",
+  "la clé USB": "the USB key",
+  "{name} sert à la configuration actuelle (boucle ou bouton). Le supprimer quand même ? Les boutons concernés seront signalés en rouge.": "{name} is used by the current setup (loop or button). Delete it anyway? The buttons concerned will be flagged in red.",
+  "Place presque épuisée sur la carte SD et la clé USB.": "Almost out of space on the SD card and the USB key.",
+  "Place presque épuisée sur la carte SD : {free} disponibles pour de nouveaux fichiers.": "Almost out of space on the SD card: {free} available for new files.",
+  "Place presque épuisée sur la clé USB.": "Almost out of space on the USB key.",
+  "Configuration actuelle": "Current setup",
+  "Il peut servir à un autre lecteur.": "It may be used by another player.",
+  "Inutilisé": "Unused",
+  "Non utilisé sur ce lecteur": "Not used on this player",
+  "Supprimer définitivement {name} de {where} ?": "Permanently delete {name} from {where}?",
+  "{name} supprimé": "{name} deleted",
+  "Utilisé par : {names}": "Used by: {names}",
+  "Aucun fichier.": "No files.",
+  "Ces configurations le signaleront comme absent : {names}.": "These setups will show it as missing: {names}.",
+  "dont {size} de copies portrait": "including {size} of portrait copies"
  },
  "server": {
   "JSON invalide": "Invalid JSON",
@@ -437,7 +457,10 @@ const I18N = /*JSON*/{
   "Morceau trop volumineux": "Chunk too large",
   "Place insuffisante sur la carte SD": "Not enough space on the SD card",
   "Reprise de l'envoi": "Resuming the transfer",
-  "{n} Go": "{n} GB"
+  "{n} Go": "{n} GB",
+  "Fichier introuvable": "File not found",
+  "Suppression impossible": "Deletion failed",
+  "Fichier utilisé par la configuration actuelle": "File used by the current setup"
  }
 }/*FIN*/;
 
