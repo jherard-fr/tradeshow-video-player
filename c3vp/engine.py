@@ -32,6 +32,8 @@ VOLUME_REPEAT_S = 0.15      # cadence quand la touche reste enfoncée
 VOLUME_SAVE_S = 2.0         # écriture différée : épargne la carte SD
 ADDRESS_CHECK_S = 3.0       # écran logo : suivi des connexions
 ROTATION_CHECK_S = 2.0      # portrait : suivi des vidéos à préparer
+PLAYBACK_CHECK_S = 2.0      # surveillance de l'avancement de la vidéo
+STUCK_S = 20.0              # vidéo qui n'avance plus : mpv est relancé
 REPORT_TV_S = 10.0          # un rapport d'erreur reste ce temps sur la TV
 REPORT_KEPT = 20
 WIFI_HOLD_S = 30.0          # un téléphone en veille disparaît par moments
@@ -74,6 +76,7 @@ class Engine:
         self._banner_task: asyncio.Task | None = None
         self._address_task: asyncio.Task | None = None
         self._rotation_task: asyncio.Task | None = None
+        self._playback_task: asyncio.Task | None = None
         self.rotator = Rotator(store.path.parent / "rotated", on_change=self.notify,
                                on_failure=self.add_report, root=media_root)
         self.health = system.Health()
@@ -125,9 +128,11 @@ class Engine:
         asyncio.create_task(self.prepare_overlays())
         self._address_task = asyncio.create_task(self._watch_address())
         self._rotation_task = asyncio.create_task(self._watch_rotation())
+        self._playback_task = asyncio.create_task(self._watch_playback())
 
     async def stop(self):
-        watchers = [t for t in (self._address_task, self._rotation_task, self._report_task) if t]
+        watchers = [t for t in (self._address_task, self._rotation_task, self._playback_task,
+                                self._report_task) if t]
         for task in watchers:                  # eux d'abord : ils lancent des transitions
             task.cancel()
         if watchers:
@@ -136,6 +141,34 @@ class Engine:
             self._task.cancel()
             await asyncio.wait([self._task])
         await self.rotator.stop()
+
+    # ---------- vidéo figée ----------
+    @property
+    def _should_advance(self) -> bool:
+        """Une vidéo est censée défiler : ni pause, ni image tenue, ni écran fixe."""
+        return (self.mode in ("standalone", "manual") and not self.paused
+                and not self.player.paused and self.image_key is None)
+
+    async def _watch_playback(self):
+        """mpv peut se figer sans s'arrêter : le chien de garde du lecteur ne
+        voit rien. Si la position ne change plus, mpv est relancé."""
+        clock = asyncio.get_running_loop().time
+        last, since = None, clock()
+        while True:
+            await asyncio.sleep(PLAYBACK_CHECK_S)
+            try:
+                if not self._should_advance:
+                    last, since = None, clock()
+                    continue
+                position = await self.player.position()      # None : mpv ne répond pas
+                if position is not None and position != last:
+                    last, since = position, clock()
+                elif clock() - since >= STUCK_S:
+                    log.error("la vidéo n'avance plus depuis %.0f s : relance de mpv", clock() - since)
+                    last, since = None, clock()
+                    await self.player.kill_stuck()
+            except Exception:
+                log.exception("surveillance de la lecture")
 
     # ---------- portrait ----------
     @property
@@ -793,6 +826,8 @@ class Engine:
                 await self._image_off()
         if shown:
             await self._run(self._go_standalone())
+        self.rotator.retry_space()
+        self.sync_rotation()
         self.notify()
 
     async def reload_standalone_if_current(self):

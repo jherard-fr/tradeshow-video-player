@@ -96,7 +96,15 @@ if [[ -f $BOOT/cmdline.txt ]]; then
   done
   # Sortie HDMI forcée même si la TV est éteinte au démarrage
   [[ "$CMD" == *"video=HDMI-A-1"* ]] || CMD="$CMD video=HDMI-A-1:1920x1080@60D"
-  echo "$CMD" | tr -s ' ' > "$BOOT/cmdline.txt"
+  CMD=$(echo "$CMD" | tr -s ' ')
+  # Sans ce fichier le Pi ne démarre plus : écrit seulement s'il change, à côté
+  # puis renommé, pour qu'une coupure de courant n'en laisse pas la moitié
+  if [[ "$CMD" != "$(cat "$BOOT/cmdline.txt")" ]]; then
+    echo "$CMD" > "$BOOT/cmdline.txt.new"
+    sync
+    mv -f "$BOOT/cmdline.txt.new" "$BOOT/cmdline.txt"
+    sync
+  fi
 fi
 systemctl disable getty@tty1.service >/dev/null 2>&1 || true
 

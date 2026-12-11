@@ -442,7 +442,44 @@ class PortraitEngineTest(unittest.IsolatedAsyncioTestCase):
         await self.until(lambda: len((self.engine.status()["conversion"] or {}).get("failed", [])) == 2)
         await self.until(lambda: self.engine.mode == "standalone")
         self.assertFalse(self.engine.preparing)
-        self.assertEqual(sorted(self.rot.started), ["boucle.mp4", "film.mp4"])
+        # chacune a eu un second essai, pas davantage
+        self.assertEqual(sorted(self.rot.started), ["boucle.mp4"] * 2 + ["film.mp4"] * 2)
+        self.assertEqual(len(self.engine.report), 2)
+
+    async def test_a_passing_failure_is_retried(self):
+        convert, calls = FakeRotator._convert, []
+
+        async def once_broken(job, src, dst, turn, on_key=True):
+            calls.append(src.name)
+            if calls.count(src.name) == 1:
+                raise rotator.ConversionError("encodeur occupé")
+            await convert(job, src, dst, turn, on_key)
+
+        with mock.patch.object(FakeRotator, "_convert", once_broken):
+            self.rot._cancel()                       # repartir avec la version capricieuse
+            self.rot.gate.set()
+            self.engine.sync_rotation()
+            await self.until(lambda: not self.rot.pending())
+        self.assertEqual(self.rot.failed, {})
+        self.assertEqual(self.engine.report, [])
+
+    async def test_a_copy_that_lacked_room_is_retried_after_a_deletion(self):
+        convert, full = FakeRotator._convert, [True]
+
+        async def no_room(job, src, dst, turn, on_key=True):
+            if full[0]:
+                raise OSError(28, "place insuffisante")
+            await convert(job, src, dst, turn, on_key)
+
+        with mock.patch.object(FakeRotator, "_convert", no_room):
+            self.rot._cancel()
+            self.rot.gate.set()
+            self.engine.sync_rotation()
+            await self.until(lambda: len(self.rot.failed) == 2)
+            self.assertEqual(set(self.rot.failed.values()), {"space"})
+            full[0] = False
+            await self.engine.file_removed("libre.mp4")      # un fichier que rien n'utilise
+            await self.until(lambda: not self.rot.pending() and not self.rot.failed)
 
 
 if __name__ == "__main__":

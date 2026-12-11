@@ -24,6 +24,7 @@ RECIPE = 1                      # à changer si la commande ffmpeg change
 BOX_W, BOX_H = 1080, 1920       # écran vu par le public
 RESERVE = 1_000_000_000         # place toujours laissée libre (mises à jour...)
 STALL_S = 180                   # sans progression : conversion abandonnée
+PASSING = {"failed", "stalled", "incomplete"}   # échecs peut-être passagers : un second essai
 HW_ENCODER_DEVICE = Path("/dev/video11")
 KEY_FOLDER = ".c3vp-portrait"   # dossier caché des copies, sur la clé USB
 KEY_RESERVE = 50_000_000
@@ -228,6 +229,7 @@ class Rotator:
         self.turn = 0
         self.jobs: list[tuple[str, Path, str]] = []   # (nom sur la clé, source, copie)
         self.failed: dict[str, str] = {}              # copie -> "space" | "failed"
+        self.retried: set[str] = set()                # copies qui ont eu leur second essai
         self.active: tuple[str, Path, str] | None = None
         self.progress = 0
         self.batch: list[str] = []                    # copies de la préparation en cours
@@ -278,6 +280,7 @@ class Rotator:
         names = [j[2] for j in jobs]
         if names != [j[2] for j in self.jobs]:
             self.failed = {n: r for n, r in self.failed.items() if n in names and r != "space"}
+            self.retried &= set(names)
         self.turn, self.jobs = turn, jobs
         pending = [j[2] for j in self.pending()]
         self.batch = [n for n in names if n in self.batch or n in pending] if pending else []
@@ -285,6 +288,11 @@ class Rotator:
             self._cancel()
         if (self._task is None or self._task.done()) and self._next():
             self._task = asyncio.create_task(self._work())
+
+    def retry_space(self):
+        """De la place vient d'être libérée : les copies qui en manquaient
+        sont de nouveau à faire."""
+        self.failed = {n: r for n, r in self.failed.items() if r != "space"}
 
     def pending(self) -> list:
         """Copies encore à fabriquer (hors échecs)."""
@@ -384,9 +392,13 @@ class Rotator:
                     reason = "space"
                 else:
                     reason = getattr(e, "code", "failed")
-                self.failed[name] = reason
-                log.error("conversion impossible de %s : %s", rel, e)
-                self.on_failure(rel, reason, str(e)[:300])
+                if reason in PASSING and name not in self.retried:
+                    self.retried.add(name)
+                    log.warning("conversion de %s en échec, nouvel essai : %s", rel, e)
+                else:
+                    self.failed[name] = reason
+                    log.error("conversion impossible de %s : %s", rel, e)
+                    self.on_failure(rel, reason, str(e)[:300])
             if self._task is me:
                 self.active = None
                 self.on_change()

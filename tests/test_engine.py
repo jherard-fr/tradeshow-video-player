@@ -53,6 +53,35 @@ class EngineTest(unittest.IsolatedAsyncioTestCase):
             await asyncio.sleep(0.02)
         self.fail("condition non atteinte")
 
+    async def watch_quickly(self):
+        """Relance la surveillance avec des délais très courts."""
+        for name, value in (("PLAYBACK_CHECK_S", 0.05), ("STUCK_S", 0.4)):
+            patch = mock.patch(f"c3vp.engine.{name}", value)
+            patch.start()
+            self.addCleanup(patch.stop)
+        self.engine._playback_task.cancel()
+        self.engine._playback_task = asyncio.create_task(self.engine._watch_playback())
+
+    async def test_a_frozen_video_restarts_the_player(self):
+        self.player.fake_duration = 30
+        await self.engine.go_home()
+        await self.until(lambda: self.engine.mode == "standalone")
+        await self.watch_quickly()
+        self.player.frozen = True
+        await self.until(lambda: ("kill_stuck",) in self.player.log)
+        await self.until(lambda: self.engine.mode == "standalone" and not self.player.frozen)
+
+    async def test_a_playing_or_paused_video_is_left_alone(self):
+        self.player.fake_duration = 30
+        await self.engine.key_down(2)
+        await self.until(lambda: self.engine.mode == "manual")
+        await self.watch_quickly()
+        await self.settle(1.0)                      # elle avance
+        await self.engine.key_down(10)              # pause : elle n'avance plus, c'est voulu
+        await self.settle(1.0)
+        self.assertTrue(self.engine.paused)
+        self.assertNotIn(("kill_stuck",), self.player.log)
+
     async def test_boot_plays_standalone_looping(self):
         self.assertEqual(self.engine.mode, "standalone")
         self.assertTrue(self.player.current.endswith("boucle.mp4"))

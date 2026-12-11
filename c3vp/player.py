@@ -42,6 +42,8 @@ class BasePlayer:
     async def hide_overlay(self) -> None: ...
     async def stats(self) -> dict: return {}
     async def time_remaining(self) -> float | None: return None
+    async def position(self) -> float | None: return None
+    async def kill_stuck(self) -> None: ...
     async def rewind(self, timeout: float = 10) -> bool: return False
 
 
@@ -59,6 +61,7 @@ class FakePlayer(BasePlayer):
         self.log: list[tuple] = []
         self._timer: asyncio.Task | None = None
         self._elapsed = 0.0
+        self.frozen = False             # essais : image bloquée
 
     async def start(self, settings: dict) -> None:
         self.log.append(("start",))
@@ -76,7 +79,7 @@ class FakePlayer(BasePlayer):
         try:
             while True:
                 await asyncio.sleep(0.05)
-                if self.paused:
+                if self.paused or self.frozen:
                     continue
                 self._elapsed += 0.05
                 if self._elapsed >= self.fake_duration:
@@ -95,6 +98,15 @@ class FakePlayer(BasePlayer):
 
     async def time_remaining(self):
         return max(0.0, self.fake_duration - self._elapsed) if self.current else None
+
+    async def position(self):
+        return self._elapsed if self.current else None
+
+    async def kill_stuck(self):
+        self.log.append(("kill_stuck",))
+        self.frozen = False
+        if self.on_restart:
+            self.on_restart()
 
     async def rewind(self, timeout=10):
         self.log.append(("rewind",))
@@ -460,6 +472,19 @@ class MpvPlayer(BasePlayer):
             return float(v) if v is not None else None
         except (MpvError, TypeError, ValueError):
             return None
+
+    async def position(self) -> float | None:
+        try:
+            v = await self.command("get_property", "time-pos", timeout=2)
+            return float(v) if v is not None else None
+        except (MpvError, TypeError, ValueError):
+            return None
+
+    async def kill_stuck(self) -> None:
+        """mpv figé : arrêt forcé, un arrêt demandé poliment resterait sans
+        effet. Le chien de garde le relance."""
+        if self.proc and self.proc.returncode is None:
+            self.proc.kill()
 
     async def rewind(self, timeout: float = 10) -> bool:
         """Retour au début du fichier en cours (boucle avec fondu)."""
